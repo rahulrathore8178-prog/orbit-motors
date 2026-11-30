@@ -12,6 +12,7 @@ import Booking from './components/Booking'
 import MyBookings from './components/MyBookings'
 import Admin from './components/Admin'
 import { Reviews, Banner, Footer } from './components/Footer'
+import CustomerHome from './components/home/CustomerHome'
 
 const blankBooking = (catalog, user) => ({
   carId: catalog.cars.some((c) => c.id === 'creta') ? 'creta' : catalog.cars[0]?.id,
@@ -41,6 +42,7 @@ function Message({ title, text, action }) {
 
 function Site({ catalog }) {
   const { user } = useAuth()
+  console.log('user', user)
   const { pathname, hash } = useLocation()
   const [city, setCity] = useState(catalog.cities[0])
   const [booking, setBooking] = useState(() => blankBooking(catalog, user))
@@ -81,6 +83,7 @@ function Site({ catalog }) {
   }, [slots])
 
   const value = { ...catalog, slots: slots ?? [], slotsLoading, slotsError, refreshSlots: refresh }
+  
 
   return (
     <CatalogContext.Provider value={value}>
@@ -104,6 +107,7 @@ function Site({ catalog }) {
           />
           <Route path="/my-bookings" element={<MyBookings />} />
           <Route path="/admin" element={<Admin />} />
+          <Route path='/home' element={<CustomerHome booking={booking} update={update} />} />
           <Route path="*" element={<Message title="Page not found" />} />
         </Routes>
         <Footer />

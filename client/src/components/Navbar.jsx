@@ -4,7 +4,7 @@ import { Icon, Logo, PrimaryButton } from './ui'
 import { useAuth } from '../auth'
 import { useCatalog } from '../catalog'
 
-const LINKS = [
+const LANDING_LINKS = [
   { label: 'Home', href: '#home' },
   { label: 'Services', href: '#services' },
   { label: 'How it works', href: '#how' },
@@ -12,15 +12,33 @@ const LINKS = [
   { label: 'Help', href: '#help' },
 ]
 
-// Section anchors work in place on the home page and route back to it from elsewhere.
-function Anchor({ href, onHome, ...props }) {
-  return onHome ? <a href={href} {...props} /> : <Link to={`/${href}`} {...props} />
+const CUSTOMER_LINKS = [
+  { label: 'Home', href: '#home' },
+  { label: 'Help', href: '#help' },
+]
+
+// Section anchors work in place on pages that host them and route back to `base` from elsewhere.
+function Anchor({ href, onHome, base = '/', ...props }) {
+  return onHome ? <a href={href} {...props} /> : <Link to={`${base}${href}`} {...props} />
 }
 
 export default function Navbar({ city, setCity }) {
   const { cities } = useCatalog()
   const { user, openAuth, logout } = useAuth()
-  const onHome = useLocation().pathname === '/'
+  const { pathname } = useLocation()
+
+  const isCustomer = pathname.startsWith('/home')
+  const onHome = pathname === '/' || isCustomer
+  const LINKS = isCustomer ? CUSTOMER_LINKS : LANDING_LINKS
+  const base = isCustomer ? '/home' : '/'
+  const ctaHref = isCustomer ? '#services' : '#booking'
+
+  // The landing nav has 5 links, so it needs more width before it can leave the burger menu
+  // (this is what keeps iPad portrait/landscape from overflowing). Full class strings so Tailwind sees them.
+  const bp = isCustomer
+    ? { bar: 'hidden lg:flex', toggle: 'lg:hidden', menu: 'lg:hidden' }
+    : { bar: 'hidden xl:flex', toggle: 'xl:hidden', menu: 'xl:hidden' }
+
   const [scrolled, setScrolled] = useState(false)
   const [open, setOpen] = useState(false)
   const [cityOpen, setCityOpen] = useState(false)
@@ -35,8 +53,38 @@ export default function Navbar({ city, setCity }) {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
+  // Close menus on navigation
+  useEffect(() => {
+    setOpen(false)
+    setCityOpen(false)
+    setUserOpen(false)
+  }, [pathname])
+
+  // Tap-outside / Escape to close dropdowns.
+  // `pointerdown` (not `mousedown`) because iOS doesn't fire mouse events on non-interactive elements.
+  useEffect(() => {
+    const close = (e) => {
+      if (e.target.closest?.('[data-menu]')) return
+      setCityOpen(false)
+      setUserOpen(false)
+    }
+    const esc = (e) => {
+      if (e.key !== 'Escape') return
+      setCityOpen(false)
+      setUserOpen(false)
+      setOpen(false)
+    }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [])
+
   // highlight link of the section currently in view
   useEffect(() => {
+    setActive('#home')
     const els = LINKS.map((l) => document.querySelector(l.href)).filter(Boolean)
     const io = new IntersectionObserver(
       (entries) => entries.forEach((e) => e.isIntersecting && setActive('#' + e.target.id)),
@@ -44,20 +92,27 @@ export default function Navbar({ city, setCity }) {
     )
     els.forEach((el) => io.observe(el))
     return () => io.disconnect()
-  }, [onHome])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onHome, pathname])
 
   return (
-    <header className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${scrolled ? 'py-2' : 'py-4'}`}>
+    <header
+      className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${scrolled
+          ? 'pb-2 pt-[calc(0.5rem_+_env(safe-area-inset-top))]'
+          : 'pb-4 pt-[calc(1rem_+_env(safe-area-inset-top))]'
+        }`}
+    >
       <div
-        className={`mx-auto flex max-w-[1480px] items-center justify-between gap-4 px-5 transition-all duration-300 lg:px-10 ${scrolled ? 'glass mx-3 rounded-full py-2 lg:mx-auto lg:max-w-[1400px]' : ''
+        className={`mx-auto flex max-w-[1480px] items-center justify-between gap-4 pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))] transition-all duration-300 lg:px-10 ${scrolled ? 'glass mx-3 rounded-full py-2 lg:mx-auto lg:max-w-[1400px]' : ''
           }`}
       >
         <Logo />
 
-        <nav className="hidden items-center gap-9 lg:flex">
+        <nav className={`${bp.bar} items-center gap-6 xl:gap-7`}>
           {LINKS.map((l) => (
             <Anchor
               onHome={onHome}
+              base={base}
               key={l.href}
               href={l.href}
               className={`relative py-2 text-[0.95rem] font-medium transition hover:text-teal-brand ${active === l.href ? 'text-teal-brand' : 'text-ink/75'
@@ -71,10 +126,13 @@ export default function Navbar({ city, setCity }) {
           ))}
         </nav>
 
-        <div className="hidden items-center gap-4 lg:flex">
-          <div className="relative">
+        <div className={`${bp.bar} items-center gap-3 xl:gap-4`}>
+          <div className="relative" data-menu>
             <button
-              onClick={() => setCityOpen((v) => !v)}
+              onClick={() => {
+                setUserOpen(false)
+                setCityOpen((v) => !v)
+              }}
               className="glass flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition hover:border-teal-brand/50"
             >
               <Icon name="MapPin" className="h-4 w-4 text-teal-brand" />
@@ -90,7 +148,7 @@ export default function Navbar({ city, setCity }) {
                       setCity(c)
                       setCityOpen(false)
                     }}
-                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-medium transition hover:bg-teal-brand/10 ${c === city ? 'text-teal-brand' : ''
+                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-medium transition hover:bg-teal-brand/10 ${c === city ? 'text-teal-brand' : ''
                       }`}
                   >
                     {c}
@@ -102,9 +160,12 @@ export default function Navbar({ city, setCity }) {
           </div>
           <span className="h-6 w-px bg-white/15" />
           {user ? (
-            <div className="relative">
+            <div className="relative" data-menu>
               <button
-                onClick={() => setUserOpen((v) => !v)}
+                onClick={() => {
+                  setCityOpen(false)
+                  setUserOpen((v) => !v)
+                }}
                 className="glass flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition hover:border-teal-brand/50"
               >
                 <Icon name="User" className="h-4 w-4 text-teal-brand" />
@@ -113,10 +174,19 @@ export default function Navbar({ city, setCity }) {
               </button>
               {userOpen && (
                 <div className="glass-strong absolute right-0 top-full mt-2 w-48 rounded-2xl p-1.5">
+                  {!isCustomer && (
+                    <Link
+                      to="/home"
+                      onClick={() => setUserOpen(false)}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition hover:bg-teal-brand/10"
+                    >
+                      <Icon name="House" className="h-4 w-4" /> My home
+                    </Link>
+                  )}
                   <Link
                     to="/my-bookings"
                     onClick={() => setUserOpen(false)}
-                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium transition hover:bg-teal-brand/10"
+                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition hover:bg-teal-brand/10"
                   >
                     <Icon name="Calendar" className="h-4 w-4" /> My bookings
                   </Link>
@@ -124,7 +194,7 @@ export default function Navbar({ city, setCity }) {
                     <Link
                       to="/admin"
                       onClick={() => setUserOpen(false)}
-                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium transition hover:bg-teal-brand/10"
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition hover:bg-teal-brand/10"
                     >
                       <Icon name="ShieldCheck" className="h-4 w-4" /> Admin
                     </Link>
@@ -134,7 +204,7 @@ export default function Navbar({ city, setCity }) {
                       setUserOpen(false)
                       logout()
                     }}
-                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium transition hover:bg-teal-brand/10"
+                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition hover:bg-teal-brand/10"
                   >
                     <Icon name="LogOut" className="h-4 w-4" /> Sign out
                   </button>
@@ -149,7 +219,7 @@ export default function Navbar({ city, setCity }) {
               Sign in
             </button>
           )}
-          <Anchor onHome={onHome} href="#booking">
+          <Anchor onHome={onHome} base={base} href={ctaHref}>
             <PrimaryButton className="!px-5 !py-2.5 text-sm">
               Book a wash <Icon name="ArrowRight" className="h-4 w-4" />
             </PrimaryButton>
@@ -157,20 +227,41 @@ export default function Navbar({ city, setCity }) {
         </div>
 
         <button
-          className="glass grid h-11 w-11 place-items-center rounded-full lg:hidden"
+          className={`glass grid h-11 w-11 place-items-center rounded-full ${bp.toggle}`}
           onClick={() => setOpen((v) => !v)}
           aria-label="Toggle menu"
+          aria-expanded={open}
         >
           <Icon name={open ? 'X' : 'Menu'} className="h-5 w-5" />
         </button>
       </div>
 
       {open && (
-        <div className="glass-strong mx-4 mt-2 rounded-3xl p-5 lg:hidden">
+        <div
+          className={`glass-strong mx-4 mt-2 max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain rounded-3xl p-5 ${bp.menu}`}
+        >
+          {/* Native picker: the best city selector on iOS */}
+          <label className="mb-2 flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-3">
+            <Icon name="MapPin" className="h-5 w-5 shrink-0 text-teal-brand" />
+            <select
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              className="w-full appearance-none bg-transparent text-base font-medium outline-none"
+            >
+              {cities.map((c) => (
+                <option key={c} value={c} className="bg-[#121212]">
+                  {c}
+                </option>
+              ))}
+            </select>
+            <Icon name="ChevronDown" className="h-4 w-4 shrink-0" />
+          </label>
+
           <div className="flex flex-col gap-1">
             {LINKS.map((l) => (
               <Anchor
                 onHome={onHome}
+                base={base}
                 key={l.href}
                 href={l.href}
                 onClick={() => setOpen(false)}
@@ -182,6 +273,11 @@ export default function Navbar({ city, setCity }) {
             ))}
             {user ? (
               <>
+                {!isCustomer && (
+                  <Link to="/home" onClick={() => setOpen(false)} className="rounded-xl px-3 py-3 font-medium hover:bg-teal-brand/10">
+                    My home
+                  </Link>
+                )}
                 <Link to="/my-bookings" onClick={() => setOpen(false)} className="rounded-xl px-3 py-3 font-medium hover:bg-teal-brand/10">
                   My bookings
                 </Link>
@@ -212,7 +308,7 @@ export default function Navbar({ city, setCity }) {
               </button>
             )}
           </div>
-          <Anchor onHome={onHome} href="#booking" onClick={() => setOpen(false)}>
+          <Anchor onHome={onHome} base={base} href={ctaHref} onClick={() => setOpen(false)}>
             <PrimaryButton className="mt-3 w-full">
               Book a wash <Icon name="ArrowRight" className="h-4 w-4" />
             </PrimaryButton>

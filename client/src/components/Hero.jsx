@@ -11,8 +11,8 @@ function Dropdown({ icon, value, options, onChange, renderValue }) {
   // close when clicking outside
   useEffect(() => {
     const onDoc = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false)
-    document.addEventListener('mousedown', onDoc)
-    return () => document.removeEventListener('mousedown', onDoc)
+    document.addEventListener('pointerdown', onDoc)
+    return () => document.removeEventListener('pointerdown', onDoc)
   }, [])
 
   return (

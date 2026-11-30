@@ -3,14 +3,22 @@
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   /* Token names kept so no other file breaks; values are now black/yellow theme */
-  --color-ink: #f5f3ee;          /* main text (light on dark) */
-  --color-teal-brand: #facc15;   /* primary yellow */
-  --color-teal-deep: #fbbf24;    /* accent text yellow */
-  --color-teal-glow: #fde047;    /* highlight yellow */
-  --color-cream: #070707;        /* page background */
+  --color-ink: #f5f3ee;
+  /* main text (light on dark) */
+  --color-teal-brand: #facc15;
+  /* primary yellow */
+  --color-teal-deep: #fbbf24;
+  /* accent text yellow */
+  --color-teal-glow: #fde047;
+  /* highlight yellow */
+  --color-cream: #070707;
+  /* page background */
 }
 
-html { scroll-behavior: smooth; color-scheme: dark; }
+html {
+  scroll-behavior: smooth;
+  color-scheme: dark;
+}
 
 body {
   font-family: var(--font-sans);
@@ -24,8 +32,16 @@ body {
   background-attachment: fixed;
 }
 
-::selection { background: rgba(250, 204, 21, 0.35); color: #fff; }
-:focus-visible { outline: 2px solid #facc15; outline-offset: 3px; border-radius: 8px; }
+::selection {
+  background: rgba(250, 204, 21, 0.35);
+  color: #fff;
+}
+
+:focus-visible {
+  outline: 2px solid #facc15;
+  outline-offset: 3px;
+  border-radius: 8px;
+}
 
 /* Glassmorphism (dark) */
 .glass {
@@ -44,7 +60,10 @@ body {
   box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   transition: border-color 0.3s, box-shadow 0.3s, transform 0.3s;
 }
-.glass-strong:hover { border-color: rgba(250, 204, 21, 0.35); }
+
+.glass-strong:hover {
+  border-color: rgba(250, 204, 21, 0.35);
+}
 
 .glass-dark {
   background: rgba(0, 0, 0, 0.55);
@@ -55,27 +74,63 @@ body {
 }
 
 @keyframes floaty {
-  0%, 100% { transform: translateY(0) translateX(0); }
-  50% { transform: translateY(-18px) translateX(6px); }
+
+  0%,
+  100% {
+    transform: translateY(0) translateX(0);
+  }
+
+  50% {
+    transform: translateY(-18px) translateX(6px);
+  }
 }
-.animate-floaty { animation: floaty 7s ease-in-out infinite; }
+
+.animate-floaty {
+  animation: floaty 7s ease-in-out infinite;
+}
 
 @keyframes fadeUp {
-  from { opacity: 0; transform: translateY(18px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
-.animate-fade-up { animation: fadeUp 0.7s ease-out both; }
+
+.animate-fade-up {
+  animation: fadeUp 0.7s ease-out both;
+}
 
 @keyframes slideIn {
-  from { opacity: 0; transform: translateX(24px) scale(0.98); }
-  to { opacity: 1; transform: translateX(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateX(24px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
 }
-.animate-slide-in { animation: slideIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+.animate-slide-in {
+  animation: slideIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
 
 @keyframes shine {
-  from { transform: translateX(-120%) skewX(-20deg); }
-  to { transform: translateX(260%) skewX(-20deg); }
+  from {
+    transform: translateX(-120%) skewX(-20deg);
+  }
+
+  to {
+    transform: translateX(260%) skewX(-20deg);
+  }
 }
+
 .btn-shine::after {
   content: "";
   position: absolute;
@@ -84,12 +139,99 @@ body {
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
   transform: translateX(-120%) skewX(-20deg);
 }
-.btn-shine:hover::after { animation: shine 0.9s ease; }
 
-::-webkit-scrollbar { width: 10px; }
-::-webkit-scrollbar-track { background: #0a0a0a; }
-::-webkit-scrollbar-thumb { background: #facc15; border-radius: 10px; }
+.btn-shine:hover::after {
+  animation: shine 0.9s ease;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0a0a0a;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #facc15;
+  border-radius: 10px;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ───────── Responsive / iOS hardening ───────── */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+  /* iOS Safari ignores/janks on fixed backgrounds, so only use it on real desktops */
+  background-attachment: scroll;
+}
+
+@supports (overflow: clip) {
+  body {
+    overflow-x: clip;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  body {
+    background-attachment: fixed;
+  }
+}
+
+a,
+button,
+[role="button"],
+summary {
+  touch-action: manipulation;
+}
+
+/* iOS zooms the page when an input is focused with font-size < 16px */
+@media (max-width: 1023px) {
+
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Big blurs are expensive on iPhones: lighten them on small screens */
+@media (max-width: 640px) {
+  .glass {
+    -webkit-backdrop-filter: blur(12px) saturate(1.2);
+    backdrop-filter: blur(12px) saturate(1.2);
+  }
+
+  .glass-strong {
+    -webkit-backdrop-filter: blur(14px) saturate(1.3);
+    backdrop-filter: blur(14px) saturate(1.3);
+  }
+
+  .glass-dark {
+    -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    backdrop-filter: blur(14px) saturate(1.2);
+  }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

@@ -9,6 +9,7 @@ const userSchema = new mongoose.Schema(
     passwordHash: { type: String, required: true },
     phone: { type: String, default: '' },
     role: { type: String, enum: ROLES, default: 'customer' },
+    lastService: { type: String, default: '' },
   },
   { timestamps: true },
 )
