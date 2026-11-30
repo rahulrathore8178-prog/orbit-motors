@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon, Img, PrimaryButton, GhostButton } from './ui'
-import { CARS, IMAGES, TIME_SLOTS } from '../data'
+import { IMAGES } from '../data'
+import { useCatalog } from '../catalog'
+import { dayLabel } from '../dates'
 
 function Dropdown({ icon, value, options, onChange, renderValue }) {
   const [open, setOpen] = useState(false)
@@ -46,8 +48,9 @@ function Dropdown({ icon, value, options, onChange, renderValue }) {
 }
 
 export default function Hero({ booking, update }) {
-  const car = CARS.find((c) => c.id === booking.carId)
-  const slot = TIME_SLOTS.find((s) => s.id === booking.slotId)
+  const { cars, slots, today } = useCatalog()
+  const car = cars.find((c) => c.id === booking.carId)
+  const slot = slots.find((s) => s.id === booking.slotId)
 
   return (
     <section id="home" className="relative min-h-[760px] overflow-hidden pb-20 pt-32 lg:min-h-[840px]">
@@ -131,7 +134,7 @@ export default function Hero({ booking, update }) {
                 />
                 <button
                   type="button"
-                  title="Use my location (demo)"
+                  title="Use my location"
                   onClick={() => update({ address: 'Sector 62, Noida' })}
                 >
                   <Icon name="LocateFixed" className="h-5 w-5 text-ink/60 transition hover:text-teal-brand" />
@@ -141,8 +144,8 @@ export default function Hero({ booking, update }) {
               <Dropdown
                 icon="Calendar"
                 value={slot}
-                renderValue={(s) => `Today, ${s ? s.label : 'Pick a time'}`}
-                options={TIME_SLOTS.map((s) => ({
+                renderValue={(s) => `${dayLabel(booking.date, today)}, ${s ? s.label : 'Pick a time'}`}
+                options={slots.map((s) => ({
                   key: s.id,
                   value: s.id,
                   label: s.taken ? `${s.label} — Full` : s.label,
@@ -156,7 +159,7 @@ export default function Hero({ booking, update }) {
                 icon="Car"
                 value={car}
                 renderValue={(c) => `${c.type} • ${c.label}`}
-                options={CARS.map((c) => ({
+                options={cars.map((c) => ({
                   key: c.id,
                   value: c.id,
                   label: `${c.type} • ${c.label}`,

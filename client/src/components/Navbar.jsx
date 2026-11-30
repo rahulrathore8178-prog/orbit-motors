@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { Icon, Logo, PrimaryButton } from './ui'
-import { CITIES } from '../data'
+import { useAuth } from '../auth'
+import { useCatalog } from '../catalog'
 
 const LINKS = [
   { label: 'Home', href: '#home' },
@@ -10,11 +12,21 @@ const LINKS = [
   { label: 'Help', href: '#help' },
 ]
 
+// Section anchors work in place on the home page and route back to it from elsewhere.
+function Anchor({ href, onHome, ...props }) {
+  return onHome ? <a href={href} {...props} /> : <Link to={`/${href}`} {...props} />
+}
+
 export default function Navbar({ city, setCity }) {
+  const { cities } = useCatalog()
+  const { user, openAuth, logout } = useAuth()
+  const onHome = useLocation().pathname === '/'
   const [scrolled, setScrolled] = useState(false)
   const [open, setOpen] = useState(false)
   const [cityOpen, setCityOpen] = useState(false)
-  const [active, setActive] = useState('#home')
+  const [userOpen, setUserOpen] = useState(false)
+  const [activeHash, setActive] = useState('#home')
+  const active = onHome ? activeHash : null
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24)
@@ -32,7 +44,7 @@ export default function Navbar({ city, setCity }) {
     )
     els.forEach((el) => io.observe(el))
     return () => io.disconnect()
-  }, [])
+  }, [onHome])
 
   return (
     <header className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${scrolled ? 'py-2' : 'py-4'}`}>
@@ -44,7 +56,8 @@ export default function Navbar({ city, setCity }) {
 
         <nav className="hidden items-center gap-9 lg:flex">
           {LINKS.map((l) => (
-            <a
+            <Anchor
+              onHome={onHome}
               key={l.href}
               href={l.href}
               className={`relative py-2 text-[0.95rem] font-medium transition hover:text-teal-brand ${active === l.href ? 'text-teal-brand' : 'text-ink/75'
@@ -54,7 +67,7 @@ export default function Navbar({ city, setCity }) {
               {active === l.href && (
                 <span className="absolute inset-x-0 -bottom-0.5 h-0.5 rounded-full bg-teal-brand shadow-[0_0_10px_rgba(250,204,21,0.9)]" />
               )}
-            </a>
+            </Anchor>
           ))}
         </nav>
 
@@ -70,7 +83,7 @@ export default function Navbar({ city, setCity }) {
             </button>
             {cityOpen && (
               <div className="glass-strong absolute right-0 top-full mt-2 w-48 rounded-2xl p-1.5">
-                {CITIES.map((c) => (
+                {cities.map((c) => (
                   <button
                     key={c}
                     onClick={() => {
@@ -88,14 +101,59 @@ export default function Navbar({ city, setCity }) {
             )}
           </div>
           <span className="h-6 w-px bg-white/15" />
-          <button className="glass rounded-full px-6 py-2.5 text-sm font-semibold transition hover:border-teal-brand/50 hover:bg-white/10">
-            Sign in
-          </button>
-          <a href="#booking">
+          {user ? (
+            <div className="relative">
+              <button
+                onClick={() => setUserOpen((v) => !v)}
+                className="glass flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition hover:border-teal-brand/50"
+              >
+                <Icon name="User" className="h-4 w-4 text-teal-brand" />
+                {user.name.split(' ')[0]}
+                <Icon name="ChevronDown" className={`h-4 w-4 transition ${userOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {userOpen && (
+                <div className="glass-strong absolute right-0 top-full mt-2 w-48 rounded-2xl p-1.5">
+                  <Link
+                    to="/my-bookings"
+                    onClick={() => setUserOpen(false)}
+                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium transition hover:bg-teal-brand/10"
+                  >
+                    <Icon name="Calendar" className="h-4 w-4" /> My bookings
+                  </Link>
+                  {user.role === 'admin' && (
+                    <Link
+                      to="/admin"
+                      onClick={() => setUserOpen(false)}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium transition hover:bg-teal-brand/10"
+                    >
+                      <Icon name="ShieldCheck" className="h-4 w-4" /> Admin
+                    </Link>
+                  )}
+                  <button
+                    onClick={() => {
+                      setUserOpen(false)
+                      logout()
+                    }}
+                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium transition hover:bg-teal-brand/10"
+                  >
+                    <Icon name="LogOut" className="h-4 w-4" /> Sign out
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <button
+              onClick={() => openAuth('login')}
+              className="glass rounded-full px-6 py-2.5 text-sm font-semibold transition hover:border-teal-brand/50 hover:bg-white/10"
+            >
+              Sign in
+            </button>
+          )}
+          <Anchor onHome={onHome} href="#booking">
             <PrimaryButton className="!px-5 !py-2.5 text-sm">
               Book a wash <Icon name="ArrowRight" className="h-4 w-4" />
             </PrimaryButton>
-          </a>
+          </Anchor>
         </div>
 
         <button
@@ -111,7 +169,8 @@ export default function Navbar({ city, setCity }) {
         <div className="glass-strong mx-4 mt-2 rounded-3xl p-5 lg:hidden">
           <div className="flex flex-col gap-1">
             {LINKS.map((l) => (
-              <a
+              <Anchor
+                onHome={onHome}
                 key={l.href}
                 href={l.href}
                 onClick={() => setOpen(false)}
@@ -119,14 +178,45 @@ export default function Navbar({ city, setCity }) {
                   }`}
               >
                 {l.label}
-              </a>
+              </Anchor>
             ))}
+            {user ? (
+              <>
+                <Link to="/my-bookings" onClick={() => setOpen(false)} className="rounded-xl px-3 py-3 font-medium hover:bg-teal-brand/10">
+                  My bookings
+                </Link>
+                {user.role === 'admin' && (
+                  <Link to="/admin" onClick={() => setOpen(false)} className="rounded-xl px-3 py-3 font-medium hover:bg-teal-brand/10">
+                    Admin
+                  </Link>
+                )}
+                <button
+                  onClick={() => {
+                    setOpen(false)
+                    logout()
+                  }}
+                  className="rounded-xl px-3 py-3 text-left font-medium hover:bg-teal-brand/10"
+                >
+                  Sign out ({user.name.split(' ')[0]})
+                </button>
+              </>
+            ) : (
+              <button
+                onClick={() => {
+                  setOpen(false)
+                  openAuth('login')
+                }}
+                className="rounded-xl px-3 py-3 text-left font-medium hover:bg-teal-brand/10"
+              >
+                Sign in
+              </button>
+            )}
           </div>
-          <a href="#booking" onClick={() => setOpen(false)}>
+          <Anchor onHome={onHome} href="#booking" onClick={() => setOpen(false)}>
             <PrimaryButton className="mt-3 w-full">
               Book a wash <Icon name="ArrowRight" className="h-4 w-4" />
             </PrimaryButton>
-          </a>
+          </Anchor>
         </div>
       )}
     </header>

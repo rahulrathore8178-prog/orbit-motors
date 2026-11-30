@@ -1,16 +1,17 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Zap, Droplet, Droplets, Armchair, Gem, Car, CalendarClock, House, Sparkles,
   Leaf, ShieldCheck, CreditCard, Clock, MapPin, ChevronDown, ArrowRight, Star,
   Play, LocateFixed, Calendar, Check, ChevronLeft, ChevronRight, Menu, X,
-  Pause, PartyPopper,
+  Pause, PartyPopper, User, Phone, Mail, Lock, LogOut,
 } from 'lucide-react'
 
 const ICONS = {
   Zap, Droplet, Droplets, Armchair, Gem, Car, CalendarClock, House, Sparkles,
   Leaf, ShieldCheck, CreditCard, Clock, MapPin, ChevronDown, ArrowRight, Star,
   Play, LocateFixed, Calendar, Check, ChevronLeft, ChevronRight, Menu, X,
-  Pause, PartyPopper,
+  Pause, PartyPopper, User, Phone, Mail, Lock, LogOut,
 }
 
 export function Icon({ name, ...props }) {
@@ -37,17 +38,17 @@ export function Img({ src, alt = '', className = '', ...rest }) {
 
 export function Logo() {
   return (
-    <a href="#home" className="flex items-center gap-2.5 select-none">
+    <Link to="/#home" className="flex items-center gap-2.5 select-none">
       <span className="relative grid h-11 w-11 place-items-center">
         <span className="absolute inset-0 rounded-2xl bg-teal-brand/30 blur-lg" />
         <Droplet className="relative h-9 w-9 fill-teal-brand text-teal-glow" strokeWidth={1.6} />
       </span>
       <span className="text-[1.15rem] font-extrabold leading-[0.95] tracking-wide text-ink">
-        QUICK
+        ORBIT
         <br />
-        <span className="text-teal-brand">WASH</span>
+        <span className="text-teal-brand">MOTORS</span>
       </span>
-    </a>
+    </Link>
   )
 }
 
@@ -74,3 +75,10 @@ export function GhostButton({ children, className = '', ...props }) {
 }
 
 export const inr = (n) => '₹' + Math.round(n).toLocaleString('en-IN')
+
+export const STATUS_STYLE = {
+  pending: 'bg-amber-400/15 text-amber-300',
+  confirmed: 'bg-emerald-400/15 text-emerald-300',
+  completed: 'bg-white/10 text-ink/70',
+  cancelled: 'bg-red-400/15 text-red-300',
+}

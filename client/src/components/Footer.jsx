@@ -60,8 +60,8 @@ export function Footer() {
     <footer id="help" className="mx-auto mt-24 max-w-[1480px] scroll-mt-24 px-5 pb-12 lg:px-10">
       <div className="flex flex-col items-center justify-between gap-6 border-t border-white/10 pt-10 sm:flex-row">
         <Logo />
-        <p className="text-sm text-ink/60">Questions? help@quickwash.example · 1800-000-0000</p>
-        <p className="text-sm text-ink/40">© 2026 Quick Wash · Prototype</p>
+        <p className="text-sm text-ink/60">Questions? help@orbitmotors.example · 1800-000-0000</p>
+        <p className="text-sm text-ink/40">© 2026 Orbit Motors</p>
       </div>
     </footer>
   )

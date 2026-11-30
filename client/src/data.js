@@ -20,69 +20,13 @@ export const IMAGES = {
   stepGlow: u('photo-1552519507-da3b142c6e3d', 1200),
 }
 
-export const SERVICES = [
-  {
-    id: 'express',
-    name: 'Express Exterior',
-    price: 299,
-    duration: 25,
-    blurb: 'Exterior rinse + hand dry',
-    includes: ['Foam exterior wash', 'Hand dry finish', 'Tyre rinse'],
-    icon: 'Zap',
-    image: IMAGES.expressCard,
-  },
-  {
-    id: 'deep',
-    name: 'Deep Clean',
-    price: 799,
-    duration: 60,
-    blurb: 'Exterior, wheels, interior vacuum, dashboard',
-    includes: ['Everything in Express', 'Wheel & arch scrub', 'Interior vacuum', 'Dashboard wipe'],
-    icon: 'Droplet',
-    image: IMAGES.deepCard,
-    popular: true,
-  },
-  {
-    id: 'interior',
-    name: 'Interior Refresh',
-    price: 499,
-    duration: 40,
-    blurb: 'Vacuum, surfaces, glass',
-    includes: ['Deep vacuum', 'Surface wipe-down', 'Streak-free glass'],
-    icon: 'Armchair',
-    image: IMAGES.interiorCard,
-  },
-  {
-    id: 'premium',
-    name: 'Premium Detail',
-    price: 1499,
-    duration: 90,
-    blurb: 'Full detailing, wax, tire shine',
-    includes: ['Everything in Deep Clean', 'Hand wax finish', 'Tyre shine', 'Engine bay wipe'],
-    icon: 'Gem',
-    image: IMAGES.premiumCard,
-  },
-]
-
-export const CARS = [
-  { id: 'creta', label: 'Hyundai Creta', type: 'SUV', multiplier: 1.0 },
-  { id: 'swift', label: 'Maruti Swift', type: 'Hatchback', multiplier: 0.85 },
-  { id: 'city', label: 'Honda City', type: 'Sedan', multiplier: 0.95 },
-  { id: 'fortuner', label: 'Toyota Fortuner', type: 'Large SUV', multiplier: 1.25 },
-  { id: 'nexon', label: 'Tata Nexon EV', type: 'Compact SUV', multiplier: 0.95 },
-]
-
-export const TIME_SLOTS = [
-  { id: 's1', label: '09:00 AM', taken: false },
-  { id: 's2', label: '10:30 AM', taken: false },
-  { id: 's3', label: '12:00 PM', taken: true },
-  { id: 's4', label: '02:30 PM', taken: false },
-  { id: 's5', label: '04:00 PM', taken: false },
-  { id: 's6', label: '05:30 PM', taken: true },
-  { id: 's7', label: '07:00 PM', taken: false },
-]
-
-export const CITIES = ['Delhi NCR', 'Mumbai', 'Bengaluru', 'Hyderabad', 'Pune', 'Chennai']
+// Services, cars, slots and cities now come from the API; only the artwork lives here.
+export const SERVICE_IMAGES = {
+  express: IMAGES.expressCard,
+  deep: IMAGES.deepCard,
+  interior: IMAGES.interiorCard,
+  premium: IMAGES.premiumCard,
+}
 
 export const HOW_IT_WORKS = [
   {

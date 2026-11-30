@@ -1,8 +1,9 @@
 import { Icon, Img, inr } from './ui'
-import { SERVICES, CARS } from '../data'
+import { priceFor, useCatalog } from '../catalog'
 
 export default function Services({ booking, update }) {
-  const car = CARS.find((c) => c.id === booking.carId)
+  const { services, cars } = useCatalog()
+  const car = cars.find((c) => c.id === booking.carId)
 
   return (
     <section id="services" className="relative mx-auto max-w-[1480px] scroll-mt-24 px-5 pb-6 pt-10 lg:px-10">
@@ -19,7 +20,7 @@ export default function Services({ booking, update }) {
       </div>
 
       <div className="grid gap-6 pt-4 sm:grid-cols-2 xl:grid-cols-4">
-        {SERVICES.map((s) => {
+        {services.map((s) => {
           const selected = booking.serviceId === s.id
           return (
             <button
@@ -59,7 +60,7 @@ export default function Services({ booking, update }) {
                 <div>
                   <h3 className="text-lg font-bold">{s.name}</h3>
                   <div className="mt-2 flex items-center gap-3">
-                    <span className="text-2xl font-extrabold text-teal-brand">{inr(s.price * car.multiplier)}</span>
+                    <span className="text-2xl font-extrabold text-teal-brand">{inr(priceFor(s, car))}</span>
                     <span className="flex items-center gap-1 text-sm font-medium text-ink/60">
                       <Icon name="Clock" className="h-4 w-4" /> {s.duration} min
                     </span>

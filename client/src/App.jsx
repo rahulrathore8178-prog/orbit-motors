@@ -1,42 +1,133 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Route, Routes, useLocation } from 'react-router-dom'
+import { useAuth } from './auth'
+import { CatalogContext, useCatalogData, useSlots } from './catalog'
+import { addDays } from './dates'
 import Navbar from './components/Navbar'
 import Hero from './components/Hero'
 import Services from './components/Services'
 import { StepsStrip, TrustStrip } from './components/Strips'
 import HowItWorks from './components/HowItWorks'
 import Booking from './components/Booking'
+import MyBookings from './components/MyBookings'
+import Admin from './components/Admin'
 import { Reviews, Banner, Footer } from './components/Footer'
 
-const INITIAL = {
-  carId: 'creta',
-  serviceId: 'deep',
-  slotId: 's4', // 02:30 PM, as in the design
+const blankBooking = (catalog, user) => ({
+  carId: catalog.cars.some((c) => c.id === 'creta') ? 'creta' : catalog.cars[0]?.id,
+  serviceId: catalog.services.some((s) => s.id === 'deep') ? 'deep' : catalog.services[0]?.id,
+  slotId: 's4',
+  date: catalog.today,
   address: '',
+  customerName: user?.name ?? '',
+  phone: user?.phone ?? '',
+  paymentMethod: catalog.onlinePayments ? 'online' : 'on_service',
   step: 0,
   done: false,
+  result: null,
+})
+
+function Message({ title, text, action }) {
+  return (
+    <div className="grid min-h-screen place-items-center px-6 text-center">
+      <div>
+        <h1 className="text-2xl font-extrabold">{title}</h1>
+        {text && <p className="mt-3 text-ink/60">{text}</p>}
+        {action}
+      </div>
+    </div>
+  )
+}
+
+function Site({ catalog }) {
+  const { user } = useAuth()
+  const { pathname, hash } = useLocation()
+  const [city, setCity] = useState(catalog.cities[0])
+  const [booking, setBooking] = useState(() => blankBooking(catalog, user))
+  const { slots, loading: slotsLoading, error: slotsError, refresh } = useSlots(city, booking.date)
+  const dateSettled = useRef(false)
+  const lastDate = addDays(catalog.today, catalog.windowDays - 1)
+
+  // Editing after a completed booking starts a fresh one instead of staying on the confirmation screen.
+  const update = (patch) =>
+    setBooking((b) => ({ ...b, ...(b.done && !('done' in patch) ? { done: false, step: 0 } : {}), ...patch }))
+  const reset = () => {
+    setBooking(blankBooking(catalog, user))
+    refresh()
+  }
+
+  // Prefill contact details once the user signs in.
+  useEffect(() => {
+    if (!user) return
+    setBooking((b) => ({ ...b, customerName: b.customerName || user.name, phone: b.phone || user.phone }))
+  }, [user])
+
+  useEffect(() => {
+    if (hash) document.querySelector(hash)?.scrollIntoView()
+    else window.scrollTo(0, 0)
+  }, [pathname, hash])
+
+  // On first load jump past fully booked days; afterwards keep the chosen slot valid.
+  useEffect(() => {
+    if (!slots || booking.done) return
+    const free = slots.filter((s) => !s.taken)
+    if (!dateSettled.current && !free.length && booking.date < lastDate) {
+      setBooking((b) => ({ ...b, date: addDays(b.date, 1) }))
+      return
+    }
+    dateSettled.current = true
+    setBooking((b) => (free.some((s) => s.id === b.slotId) ? b : { ...b, slotId: free[0]?.id ?? '' }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slots])
+
+  const value = { ...catalog, slots: slots ?? [], slotsLoading, slotsError, refreshSlots: refresh }
+
+  return (
+    <CatalogContext.Provider value={value}>
+      <div className="relative overflow-x-hidden">
+        <Navbar city={city} setCity={setCity} />
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <main>
+                <Hero booking={booking} update={update} />
+                <Services booking={booking} update={update} />
+                <StepsStrip />
+                <TrustStrip />
+                <HowItWorks />
+                <Booking booking={booking} update={update} reset={reset} city={city} />
+                <Reviews />
+                <Banner />
+              </main>
+            }
+          />
+          <Route path="/my-bookings" element={<MyBookings />} />
+          <Route path="/admin" element={<Admin />} />
+          <Route path="*" element={<Message title="Page not found" />} />
+        </Routes>
+        <Footer />
+      </div>
+    </CatalogContext.Provider>
+  )
 }
 
 export default function App() {
-  const [city, setCity] = useState('Delhi NCR')
-  const [booking, setBooking] = useState(INITIAL)
+  const { catalog, error, retry } = useCatalogData()
 
-  const update = (patch) => setBooking((b) => ({ ...b, ...patch }))
-  const reset = () => setBooking(INITIAL)
-
-  return (
-    <div className="relative overflow-x-hidden">
-      <Navbar city={city} setCity={setCity} />
-      <main>
-        <Hero booking={booking} update={update} />
-        <Services booking={booking} update={update} />
-        <StepsStrip />
-        <TrustStrip />
-        <HowItWorks />
-        <Booking booking={booking} update={update} reset={reset} />
-        <Reviews />
-        <Banner />
-      </main>
-      <Footer />
-    </div>
-  )
+  if (error) {
+    return (
+      <Message
+        title="We couldn't load Orbit Motors"
+        text={error}
+        action={
+          <button onClick={retry} className="mt-6 rounded-full bg-teal-brand px-6 py-3 font-bold text-black">
+            Try again
+          </button>
+        }
+      />
+    )
+  }
+  if (!catalog) return <Message title="Loading…" />
+  return <Site catalog={catalog} />
 }
