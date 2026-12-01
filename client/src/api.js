@@ -42,6 +42,9 @@ export const api = {
       request(`/admin/bookings/${encodeURIComponent(code)}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
     services: () => request('/admin/services'),
     retryRefund: (code) => request(`/admin/bookings/${encodeURIComponent(code)}/refund`, { method: 'POST' }),
+    servicemen: () => request('/admin/servicemen'),
+    assignRider: (code, servicemanId) =>
+      request(`/admin/bookings/${encodeURIComponent(code)}/assign`, { method: 'POST', body: JSON.stringify({ servicemanId }) }),
     updateService: (key, patch) =>
       request(`/admin/services/${encodeURIComponent(key)}`, { method: 'PATCH', body: JSON.stringify(patch) }),
   },

@@ -1,7 +1,17 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
 
-const inputCls = 'w-24 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-teal-brand/60'
+const inputCls = 'w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-sm outline-none focus:border-teal-brand/60 md:py-2'
+const COLS = 'md:grid-cols-[1fr_6rem_6rem_7rem_5.5rem] md:items-center md:gap-x-4'
+
+function Labelled({ label, children }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-ink/40 md:hidden">{label}</span>
+      {children}
+    </label>
+  )
+}
 
 function ServiceRow({ service, onSaved }) {
   const [price, setPrice] = useState(String(service.price))
@@ -24,30 +34,28 @@ function ServiceRow({ service, onSaved }) {
   }
 
   return (
-    <tr className="border-t border-white/10">
-      <td className="px-5 py-4">
+    <div className={`${COLS} grid grid-cols-2 gap-3 border-t border-white/10 p-5 text-sm first-of-type:border-t-0`}>
+      <div className="col-span-2 md:col-span-1">
         <p className="font-semibold">{service.name}</p>
         <p className="text-ink/60">{service.blurb}</p>
         {error && <p role="alert" className="mt-1 text-xs text-red-300">{error}</p>}
-      </td>
-      <td className="px-5 py-4">
-        <input type="number" min={1} max={100000} value={price} onChange={(e) => setPrice(e.target.value)} className={inputCls} aria-label={`${service.name} price`} />
-      </td>
-      <td className="px-5 py-4">
-        <input type="number" min={5} max={480} value={duration} onChange={(e) => setDuration(e.target.value)} className={inputCls} aria-label={`${service.name} duration`} />
-      </td>
-      <td className="px-5 py-4">
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="h-4 w-4 accent-yellow-400" />
-          Visible
-        </label>
-      </td>
-      <td className="px-5 py-4 text-right">
-        <button disabled={!dirty || busy} onClick={save} className="rounded-full bg-teal-brand px-4 py-1.5 text-xs font-bold text-black transition hover:brightness-110 disabled:opacity-30">
+      </div>
+      <Labelled label="Price (₹)">
+        <input type="number" inputMode="numeric" min={1} max={100000} value={price} onChange={(e) => setPrice(e.target.value)} className={inputCls} aria-label={`${service.name} price`} />
+      </Labelled>
+      <Labelled label="Minutes">
+        <input type="number" inputMode="numeric" min={5} max={480} value={duration} onChange={(e) => setDuration(e.target.value)} className={inputCls} aria-label={`${service.name} duration`} />
+      </Labelled>
+      <label className="flex min-h-10 items-center gap-2">
+        <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="h-5 w-5 accent-yellow-400 md:h-4 md:w-4" />
+        Visible
+      </label>
+      <div className="text-right">
+        <button disabled={!dirty || busy} onClick={save} className="min-h-10 rounded-full bg-teal-brand px-5 py-2 text-xs font-bold text-black transition hover:brightness-110 disabled:opacity-30 md:min-h-0 md:px-4 md:py-1.5">
           {busy ? 'Saving…' : 'Save'}
         </button>
-      </td>
-    </tr>
+      </div>
+    </div>
   )
 }
 
@@ -65,21 +73,13 @@ export default function AdminServices() {
     <div>
       <p className="mb-4 text-sm text-ink/60">Price is for a standard SUV; other cars apply their multiplier. Existing bookings keep the price they were made at.</p>
       {error && <p role="alert" className="mb-4 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{error}</p>}
-      <div className="glass-strong overflow-x-auto rounded-3xl">
-        <table className="w-full min-w-[640px] text-left text-sm">
-          <thead className="text-xs uppercase tracking-wide text-ink/50">
-            <tr>
-              {['Service', 'Price (₹)', 'Minutes', 'Status', ''].map((h) => (
-                <th key={h} className="px-5 py-4 font-semibold">{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {services?.map((s) => (
-              <ServiceRow key={`${s.key}-${s.price}-${s.duration}-${s.active}`} service={s} onSaved={replace} />
-            ))}
-          </tbody>
-        </table>
+      <div className="glass-strong overflow-hidden rounded-3xl">
+        <div className={`${COLS} hidden border-b border-white/10 px-5 py-4 text-xs font-semibold uppercase tracking-wide text-ink/50 md:grid`}>
+          {['Service', 'Price (₹)', 'Minutes', 'Status', ''].map((h, i) => <span key={h || i}>{h}</span>)}
+        </div>
+        {services?.map((s) => (
+          <ServiceRow key={`${s.key}-${s.price}-${s.duration}-${s.active}`} service={s} onSaved={replace} />
+        ))}
         {!services && !error && <p className="px-5 py-10 text-center text-ink/60">Loading…</p>}
       </div>
     </div>

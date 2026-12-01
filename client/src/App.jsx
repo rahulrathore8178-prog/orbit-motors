@@ -13,6 +13,7 @@ import MyBookings from './components/MyBookings'
 import Admin from './components/Admin'
 import { Reviews, Banner, Footer } from './components/Footer'
 import CustomerHome from './components/home/CustomerHome'
+import RiderApp from './rider/RiderApp'
 
 const blankBooking = (catalog, user) => ({
   carId: catalog.cars.some((c) => c.id === 'creta') ? 'creta' : catalog.cars[0]?.id,
@@ -116,7 +117,7 @@ function Site({ catalog }) {
   )
 }
 
-export default function App() {
+function CustomerApp() {
   const { catalog, error, retry } = useCatalogData()
 
   if (error) {
@@ -134,4 +135,9 @@ export default function App() {
   }
   if (!catalog) return <Message title="Loading…" />
   return <Site catalog={catalog} />
+}
+
+export default function App() {
+  const { pathname } = useLocation()
+  return pathname === '/rider' || pathname.startsWith('/rider/') ? <RiderApp /> : <CustomerApp />
 }

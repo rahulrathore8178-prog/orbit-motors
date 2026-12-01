@@ -4,27 +4,40 @@ import cookieParser from 'cookie-parser'
 import helmet from 'helmet'
 import rateLimit from 'express-rate-limit'
 import { ZodError } from 'zod'
-import { config } from './config.js'
-import { HttpError } from './utils/http.js'
-import authRoutes from './routes/auth.js'
-import adminRoutes from './routes/admin.js'
-import paymentRoutes, { webhookHandler } from './routes/payments.js'
-import catalogRoutes from './routes/catalog.js'
-import bookingRoutes from './routes/bookings.js'
+import { config } from './config/index.js'
+import { HttpError } from './shared/utils/http.js'
+// customer site
+import catalogRoutes from './portals/customer/routes/catalog.js'
+import authRoutes from './portals/customer/routes/auth.js'
+import bookingRoutes from './portals/customer/routes/bookings.js'
+import paymentRoutes, { webhookHandler } from './portals/customer/routes/payments.js'
+// admin panel
+import adminRoutes from './portals/admin/routes.js'
+// rider (serviceman) app
+import riderRoutes from './portals/rider/index.js'
+import { UPLOAD_ROOT } from './portals/rider/services/storage/localProvider.js'
 
 const limiter = (windowMs, limit) => rateLimit({ windowMs, limit, standardHeaders: true, legacyHeaders: false })
 
 export function createApp() {
   const app = express()
 
+  if (config.trustProxy) app.set('trust proxy', config.trustProxy)
   app.use(helmet())
-  app.use(cors({ origin: config.clientOrigin, credentials: true }))
+  app.use(cors({ origin: config.clientOrigins, credentials: true }))
   // The webhook signature is computed over the raw bytes, so it must bypass JSON parsing.
   app.post('/api/payments/webhook', express.raw({ type: 'application/json', limit: '100kb' }), webhookHandler)
   app.use(express.json({ limit: '10kb' }))
   app.use(cookieParser())
 
+  // Dev-only photo storage; the app (on another origin) loads these as images.
+  if (config.rider.storage.provider === 'local') {
+    app.use('/uploads', express.static(UPLOAD_ROOT, { setHeaders: (res) => res.set('Cross-Origin-Resource-Policy', 'cross-origin') }))
+  }
+
   app.get('/api/health', (_req, res) => res.json({ ok: true }))
+
+  // customer site
   app.use('/api', catalogRoutes)
   app.use(['/api/auth/login', '/api/auth/register'], limiter(15 * 60_000, 30))
   app.use('/api/auth', authRoutes)
@@ -32,8 +45,13 @@ export function createApp() {
   app.use('/api/bookings', bookingRoutes)
   app.use('/api/payments', limiter(60_000, 30))
   app.use('/api/payments', paymentRoutes)
+
+  // admin panel
   app.use('/api/admin', limiter(60_000, 120))
   app.use('/api/admin', adminRoutes)
+
+  // rider app (has its own error handling and response format)
+  app.use('/api/rider', riderRoutes)
 
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }))
 
