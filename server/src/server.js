@@ -1,15 +1,24 @@
 import { createApp } from './app.js'
 import { connectDb } from './db.js'
-import { seedIfEmpty } from './catalog.js'
-import { config } from './config.js'
+import { seedIfEmpty } from './shared/catalog.js'
+import { config } from './config/index.js'
+import { registerNotificationListeners } from './portals/rider/services/notificationService.js'
+import { registerBookingSync } from './portals/rider/services/bookingSyncService.js'
+import { runLeaveSweep } from './portals/rider/services/leaveService.js'
 
 try {
   await connectDb()
 } catch (err) {
-  console.error(`Could not connect to MongoDB at ${config.mongoUri}\n${err.message}`)
+  console.error(`Could not connect to MongoDB at ${config.mongoUri.replace(/\/\/[^@/]*@/, '//***@')}\n${err.message}`)
   console.error('Start one with "npm run db" (embedded) or set MONGODB_URI (e.g. Atlas).')
   process.exit(1)
 }
 
 await seedIfEmpty()
+
+registerNotificationListeners()
+registerBookingSync()
+// Every minute: start leaves whose time has come, finish leaves that ended.
+setInterval(() => runLeaveSweep().catch((err) => console.error('Leave sweep failed', err)), 60_000).unref()
+
 createApp().listen(config.port, () => console.log(`API listening on http://localhost:${config.port}`))

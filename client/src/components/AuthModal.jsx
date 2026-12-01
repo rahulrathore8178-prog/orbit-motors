@@ -41,10 +41,10 @@ export default function AuthModal({ mode, setMode, onClose, onLogin, onRegister 
 
   return (
     <div
-      className="fixed inset-0 z-[60] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex overflow-y-auto overscroll-contain bg-black/70 p-4 backdrop-blur-sm"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div role="dialog" aria-modal="true" aria-label={isRegister ? 'Create account' : 'Sign in'} className="glass-strong animate-fade-up w-full max-w-md rounded-3xl p-7 sm:p-9">
+      <div role="dialog" aria-modal="true" aria-label={isRegister ? 'Create account' : 'Sign in'} className="glass-strong animate-fade-up m-auto w-full max-w-md rounded-3xl p-6 sm:p-9">
         <div className="flex items-start justify-between">
           <div>
             <h2 className="text-2xl font-extrabold">{isRegister ? 'Create your account' : 'Welcome back'}</h2>
@@ -52,7 +52,7 @@ export default function AuthModal({ mode, setMode, onClose, onLogin, onRegister 
               {isRegister ? 'Track and manage your bookings.' : 'Sign in to see your bookings.'}
             </p>
           </div>
-          <button onClick={onClose} aria-label="Close" className="rounded-full p-2 text-ink/60 transition hover:bg-white/10">
+          <button onClick={onClose} aria-label="Close" className="-mr-2 -mt-2 rounded-full p-3 text-ink/60 transition hover:bg-white/10">
             <Icon name="X" className="h-5 w-5" />
           </button>
         </div>
