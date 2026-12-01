@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from './auth'
 import { CatalogContext, useCatalogData, useSlots } from './catalog'
 import { addDays } from './dates'
@@ -14,6 +14,8 @@ import Admin from './components/Admin'
 import { Reviews, Banner, Footer } from './components/Footer'
 import CustomerHome from './components/home/CustomerHome'
 import RiderApp from './rider/RiderApp'
+import ProtectedRoute, { GuestOnly } from './utils/ProtectedRoute'
+import BecomePartner from './components/servicepartner/BecomePartner'
 
 const blankBooking = (catalog, user) => ({
   carId: catalog.cars.some((c) => c.id === 'creta') ? 'creta' : catalog.cars[0]?.id,
@@ -43,7 +45,6 @@ function Message({ title, text, action }) {
 
 function Site({ catalog }) {
   const { user } = useAuth()
-  console.log('user', user)
   const { pathname, hash } = useLocation()
   const [city, setCity] = useState(catalog.cities[0])
   const [booking, setBooking] = useState(() => blankBooking(catalog, user))
@@ -84,31 +85,59 @@ function Site({ catalog }) {
   }, [slots])
 
   const value = { ...catalog, slots: slots ?? [], slotsLoading, slotsError, refreshSlots: refresh }
-  
 
   return (
     <CatalogContext.Provider value={value}>
       <div className="relative overflow-x-hidden">
         <Navbar city={city} setCity={setCity} />
         <Routes>
+          {/* Public landing: logged-in users are redirected to their role's home */}
           <Route
             path="/"
             element={
-              <main>
-                <Hero booking={booking} update={update} />
-                <Services booking={booking} update={update} />
-                <StepsStrip />
-                <TrustStrip />
-                <HowItWorks />
-                <Booking booking={booking} update={update} reset={reset} city={city} />
-                <Reviews />
-                <Banner />
-              </main>
+              <GuestOnly>
+                <main>
+                  <Hero booking={booking} update={update} />
+                  <Services booking={booking} update={update} />
+                  <StepsStrip />
+                  <TrustStrip />
+                  <HowItWorks />
+                  <Booking booking={booking} update={update} reset={reset} city={city} />
+                  <Reviews />
+                  <Banner />
+                </main>
+              </GuestOnly>
             }
           />
-          <Route path="/my-bookings" element={<MyBookings />} />
-          <Route path="/admin" element={<Admin />} />
-          <Route path='/home' element={<CustomerHome booking={booking} update={update} />} />
+
+          {/* Customer only */}
+          <Route
+            path="/home"
+            element={
+              <ProtectedRoute roles={['customer']}>
+                <CustomerHome booking={booking} update={update} />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/my-bookings"
+            element={
+              <ProtectedRoute roles={['customer']}>
+                <MyBookings />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Admin only */}
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute roles={['admin']}>
+                <Admin />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/become-a-service-partner" element={<BecomePartner />} />
           <Route path="*" element={<Message title="Page not found" />} />
         </Routes>
         <Footer />
@@ -139,5 +168,15 @@ function CustomerApp() {
 
 export default function App() {
   const { pathname } = useLocation()
-  return pathname === '/rider' || pathname.startsWith('/rider/') ? <RiderApp /> : <CustomerApp />
+  const { user, ready } = useAuth()
+
+  // Wait for api.me() so we don't flash the landing page for a logged-in user
+  if (!ready) return <Message title="Loading…" />
+
+  const isRiderPath = pathname === '/rider' || pathname.startsWith('/rider/')
+  if (isRiderPath) {
+    return user?.role === 'rider' ? <RiderApp /> : <Navigate to="/" replace />
+  }
+
+  return <CustomerApp />
 }

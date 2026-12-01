@@ -21,6 +21,7 @@ function Stat({ label, value }) {
 
 export default function Admin() {
   const { user, ready, openAuth } = useAuth()
+  console.log('user', user)
   const [tab, setTab] = useState('bookings')
   const [stats, setStats] = useState(null)
   const isAdmin = user?.role === 'admin'

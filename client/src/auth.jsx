@@ -1,26 +1,29 @@
 import { createContext, useContext, useEffect, useState } from 'react'
+import { useDispatch, useSelector } from 'react-redux'
 import { api } from './api'
 import AuthModal from './components/AuthModal'
+import { setUser, clearUser, setReady, selectUser, selectReady } from './redux/slices/authSlice'
 
 const AuthContext = createContext(null)
 export const useAuth = () => useContext(AuthContext)
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null)
-  const [ready, setReady] = useState(false)
+  const dispatch = useDispatch()
+  const user = useSelector(selectUser)
+  const ready = useSelector(selectReady)
   const [modal, setModal] = useState(null) // null | 'login' | 'register'
 
   useEffect(() => {
     api
       .me()
-      .then((r) => setUser(r.user))
-      .catch(() => {})
-      .finally(() => setReady(true))
-  }, [])
+      .then((r) => dispatch(setUser(r.user)))
+      .catch(() => { })
+      .finally(() => dispatch(setReady(true)))
+  }, [dispatch])
 
   const authenticate = (call) => async (body) => {
     const { user } = await call(body)
-    setUser(user)
+    dispatch(setUser(user))
     setModal(null)
   }
 
@@ -31,8 +34,8 @@ export function AuthProvider({ children }) {
     login: authenticate(api.login),
     register: authenticate(api.register),
     logout: async () => {
-      await api.logout().catch(() => {})
-      setUser(null)
+      await api.logout().catch(() => { })
+      dispatch(clearUser())
     },
   }
 

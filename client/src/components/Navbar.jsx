@@ -45,6 +45,7 @@ export default function Navbar({ city, setCity }) {
   const [userOpen, setUserOpen] = useState(false)
   const [activeHash, setActive] = useState('#home')
   const active = onHome ? activeHash : null
+  const partnerActive = pathname === '/become-a-service-partner'
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24)
@@ -98,8 +99,8 @@ export default function Navbar({ city, setCity }) {
   return (
     <header
       className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${scrolled
-          ? 'pb-2 pt-[calc(0.5rem_+_env(safe-area-inset-top))]'
-          : 'pb-4 pt-[calc(1rem_+_env(safe-area-inset-top))]'
+        ? 'pb-2 pt-[calc(0.5rem_+_env(safe-area-inset-top))]'
+        : 'pb-4 pt-[calc(1rem_+_env(safe-area-inset-top))]'
         }`}
     >
       <div
@@ -124,6 +125,16 @@ export default function Navbar({ city, setCity }) {
               )}
             </Anchor>
           ))}
+          <Link
+            to="/become-a-service-partner"
+            className={`relative py-2 text-[0.95rem] font-medium transition hover:text-teal-brand ${partnerActive ? 'text-teal-brand' : 'text-ink/75'
+              }`}
+          >
+            Become a partner
+            {partnerActive && (
+              <span className="absolute inset-x-0 -bottom-0.5 h-0.5 rounded-full bg-teal-brand shadow-[0_0_10px_rgba(250,204,21,0.9)]" />
+            )}
+          </Link>
         </nav>
 
         <div className={`${bp.bar} items-center gap-3 xl:gap-4`}>
@@ -199,6 +210,7 @@ export default function Navbar({ city, setCity }) {
                       <Icon name="ShieldCheck" className="h-4 w-4" /> Admin
                     </Link>
                   )}
+
                   <button
                     onClick={() => {
                       setUserOpen(false)
@@ -271,6 +283,14 @@ export default function Navbar({ city, setCity }) {
                 {l.label}
               </Anchor>
             ))}
+            <Link
+              to="/become-a-service-partner"
+              onClick={() => setOpen(false)}
+              className={`rounded-xl px-3 py-3 font-medium hover:bg-teal-brand/10 ${partnerActive ? 'text-teal-brand' : ''
+                }`}
+            >
+              Become a partner
+            </Link>
             {user ? (
               <>
                 {!isCustomer && (
