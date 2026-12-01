@@ -1,24 +1,29 @@
-import { createSlice } from '@reduxjs/toolkit';
+import { createSlice } from '@reduxjs/toolkit'
 
 const authSlice = createSlice({
     name: 'auth',
     initialState: {
-        user: null,
-        token: null,
-        isAuthenticated: false
+        user: null,   // { id, name, email, phone, role }
+        ready: false, // true once the initial api.me() check finished
     },
     reducers: {
         setUser: (state, action) => {
-            state.user = action.payload;
+            state.user = action.payload
         },
-        setToken: (state, action) => {
-            state.token = action.payload;
+        clearUser: (state) => {
+            state.user = null
         },
-        setIsAuthenticated: (state, action) => {
-            state.isAuthenticated = action.payload;
-        }
-    }
+        setReady: (state, action) => {
+            state.ready = action.payload
+        },
+    },
 })
 
-export const { setUser, setToken, setIsAuthenticated } = authSlice.actions;
-export default authSlice.reducer;
+export const { setUser, clearUser, setReady } = authSlice.actions
+
+export const selectUser = (s) => s.auth.user
+export const selectReady = (s) => s.auth.ready
+export const selectIsAuthenticated = (s) => !!s.auth.user
+export const selectRole = (s) => s.auth.user?.role ?? null
+
+export default authSlice.reducer
