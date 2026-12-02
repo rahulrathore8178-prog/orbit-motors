@@ -6,8 +6,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     proxy: {
-      '/api': process.env.API_URL || 'http://localhost:4000',
-      '/uploads': process.env.API_URL || 'http://localhost:4000',
+      '/api': process.env.API_URL || 'https://orbit-motors.onrender.com',
+      '/uploads': process.env.API_URL || 'https://orbit-motors.onrender.com/uploads',
     },
   },
 })
