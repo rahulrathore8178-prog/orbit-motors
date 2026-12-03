@@ -10,7 +10,7 @@ import { StepsStrip, TrustStrip } from './components/Strips'
 import HowItWorks from './components/HowItWorks'
 import Booking from './components/Booking'
 import MyBookings from './components/MyBookings'
-import Admin from './components/Admin'
+import Admin from './components/admin/Admin'
 import { Reviews, Banner, Footer } from './components/Footer'
 import CustomerHome from './components/customer/CustomerHome'
 import RiderApp from './rider/RiderApp'
@@ -134,14 +134,7 @@ function Site({ catalog }) {
           />
 
           {/* Admin only */}
-          <Route
-            path="/admin"
-            element={
-              <ProtectedRoute roles={['admin']}>
-                <Admin />
-              </ProtectedRoute>
-            }
-          />
+          <Route path="/admin" element={<Admin />} />
           <Route path="/become-a-service-partner" element={<BecomePartner />} />
           <Route path="*" element={<Message title="Page not found" />} />
         </Routes>

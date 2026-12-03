@@ -5,12 +5,16 @@ import { Service } from '../../shared/models/Service.js'
 import { CITIES } from '../../config/index.js'
 import { nowInZone } from '../../shared/utils/time.js'
 import { asyncHandler, HttpError } from '../../shared/utils/http.js'
-import { loadUser, requireRole } from '../../shared/middleware/auth.js'
 import { expireUnpaidBookings, refundBooking } from '../../shared/services/payments.js'
 import { assertJobNotStarted, assignJob, cancelJob, listServicemen } from '../rider/services/dispatchService.js'
+import adminAuthRoutes from './routes/adminAuthRoutes.js'
+import { requireAdmin, requireSameOrigin } from './auth/session.js'
 
 const router = Router()
-router.use(loadUser, requireRole('admin'))
+
+router.use(requireSameOrigin)   // CSRF guard on every non-GET
+router.use(adminAuthRoutes)     // /register /login /me /logout  (public)
+router.use(requireAdmin)        // everything below needs an admin session
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)

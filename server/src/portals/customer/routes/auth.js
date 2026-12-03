@@ -4,12 +4,12 @@ import jwt from 'jsonwebtoken'
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import { User, publicUser } from '../../../shared/models/User.js'
-import { Brand } from '../../../shared/models/brand.js'
 import { Otp } from '../../../shared/models/otp.js'
 import { sendOtp } from '../../../shared/services/sendOtp.js'
 import { config, isProd, CITIES } from '../../../config/index.js'
 import { asyncHandler, HttpError } from '../../../shared/utils/http.js'
-import { endSession, loadUser, startSession } from '../../../shared/middleware/auth.js'
+import { endSession, loadUser, requireAuth, startSession } from '../../../shared/middleware/auth.js'
+import { resolveVehicle } from '../../../shared/data/vehicles.js'
 
 const router = Router()
 router.use(loadUser)
@@ -162,24 +162,14 @@ router.post(
     if (!phone) throw new HttpError(401, 'Your phone verification expired. Please verify your number again')
 
     const input = registerInput.parse(req.body)
-    const brand = await Brand.findOne({ brandId: input.car.brandId.toUpperCase() })
-      .select('brandId brandName models')
-      .lean()
-    const model = brand?.models.find((item) => item.modelId === input.car.modelId.toUpperCase())
-    if (!brand || !model) throw new HttpError(400, 'Unknown car')
+    const vehicle = resolveVehicle(input.car.brandId, input.car.modelId)
+    if (!vehicle) throw new HttpError(400, 'Unknown car')
 
     try {
       const user = await User.create({
         name: input.name,
         phone,
-        cars: [{
-          ...input.car,
-          brandId: brand.brandId,
-          modelId: model.modelId,
-          label: `${brand.brandName} ${model.modelName}`,
-          category: model.categoryId.toLowerCase(),
-          isDefault: true,
-        }],
+        cars: [{ ...input.car, label: vehicle.label, category: vehicle.category, isDefault: true }],
         addresses: [{ ...input.address, isDefault: true }],
       })
       res.clearCookie(REG_COOKIE, regCookieOptions)
@@ -225,5 +215,47 @@ router.post('/logout', (_req, res) => {
 })
 
 router.get('/me', (req, res) => res.json({ user: req.user ? publicUser(req.user) : null }))
+
+// Rename a saved car (empty nickname clears it).
+router.patch(
+  '/me/cars/:carId',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const { nickname } = z.object({ nickname: z.string().trim().max(30) }).parse(req.body)
+    const car = req.user.cars.id(req.params.carId)
+    if (!car) throw new HttpError(404, 'Car not found')
+    car.nickname = nickname
+    await req.user.save()
+    res.json({ user: publicUser(req.user) })
+  }),
+)
+
+// Add a saved car (first car becomes the default)
+router.post(
+  '/me/cars',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const input = carInput.parse(req.body)
+    if (req.user.cars.length >= 10) throw new HttpError(400, 'You can save up to 10 cars')
+    const vehicle = resolveVehicle(input.brandId, input.modelId)
+    if (!vehicle) throw new HttpError(400, 'Unknown car')
+    req.user.cars.push({ ...input, label: vehicle.label, category: vehicle.category, isDefault: req.user.cars.length === 0 })
+    await req.user.save()
+    res.status(201).json({ user: publicUser(req.user) })
+  }),
+)
+
+// Add a saved address (first address becomes the default)
+router.post(
+  '/me/addresses',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const input = addressInput.parse(req.body)
+    if (req.user.addresses.length >= 10) throw new HttpError(400, 'You can save up to 10 addresses')
+    req.user.addresses.push({ ...input, isDefault: req.user.addresses.length === 0 })
+    await req.user.save()
+    res.status(201).json({ user: publicUser(req.user) })
+  }),
+)
 
 export default router

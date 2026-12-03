@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { STATUS_STYLE, inr } from './ui'
-import { api } from '../api'
-import { useCatalog } from '../catalog'
-import { dayLabel } from '../dates'
+import { STATUS_STYLE, inr } from '../ui'
+import { api } from '../../api'
+import { useCatalog } from '../../catalog'
+import { dayLabel } from '../../dates'
 
 const STATUSES = ['pending', 'confirmed', 'completed', 'cancelled']
 const ACTION_LABEL = { confirmed: 'Confirm', completed: 'Complete', cancelled: 'Cancel' }

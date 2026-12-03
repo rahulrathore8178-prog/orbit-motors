@@ -1,74 +1,72 @@
+// src/shared/auth/adminSession.js
 import jwt from 'jsonwebtoken'
-import { HttpError } from '../utils/httpError.js'
-import { User } from '../models/User.js'
-import { Partner } from '../models/Partner.js'
+import { config, isProd } from '../../../config/index.js'
 import { Admin } from '../models/Admin.js'
+import { HttpError } from '../../../shared/utils/http.js'
 
-const isProd = process.env.NODE_ENV === 'production'
+const COOKIE = 'om_admin'
+const TTL_MS = 8 * 60 * 60 * 1000 // 8 hours
+const ISSUER = 'orbit-motors'
+const AUDIENCE = 'admin'
 
-// One entry per portal: own cookie, own secret, own lifetime, own path.
-const PORTALS = {
-    customer: { cookie: 'om_customer', secret: process.env.JWT_CUSTOMER_SECRET, ttlMs: 7 * 24 * 36e5, sameSite: 'lax', path: '/api' },
-    partner: { cookie: 'om_partner', secret: process.env.JWT_PARTNER_SECRET, ttlMs: 7 * 24 * 36e5, sameSite: 'lax', path: '/api' },
-    admin: { cookie: 'om_admin', secret: process.env.JWT_ADMIN_SECRET, ttlMs: 2 * 36e5, sameSite: 'strict', path: '/api/admin' },
+// Read lazily so dotenv has already run. In production JWT_ADMIN_SECRET is required;
+// in dev we fall back to the customer secret (the "admin" audience still keeps the tokens separate).
+function secret() {
+    const s = process.env.JWT_ADMIN_SECRET || (!isProd ? config.jwtSecret : undefined)
+    if (!s) throw new Error('JWT_ADMIN_SECRET is not set')
+    return s
 }
 
-const MODELS = { customer: User, partner: Partner, admin: Admin }
+// Cookie is only sent to /api/admin/*, never to customer or rider routes.
+const cookieOptions = { httpOnly: true, secure: isProd, sameSite: 'strict', path: '/api/admin' }
 
-// "Is this account still allowed in?" is checked on every request, not just at login.
-const isUsable = {
-    customer: (u) => !u.disabled,
-    partner: (u) => u.status === 'approved',
-    admin: (u) => u.active !== false,
-}
-
-const cookieOpts = (cfg) => ({ httpOnly: true, secure: isProd, sameSite: cfg.sameSite, path: cfg.path })
-
-export function startSession(res, portal, principal) {
-    const cfg = PORTALS[portal]
-    const token = jwt.sign({ tv: principal.tokenVersion ?? 0 }, cfg.secret, {
-        subject: String(principal._id),
-        audience: portal,
-        issuer: 'orbit-motors',
-        expiresIn: Math.floor(cfg.ttlMs / 1000),
+export function startAdminSession(res, admin) {
+    const token = jwt.sign({ tv: admin.tokenVersion ?? 0 }, secret(), {
+        subject: String(admin._id),
+        audience: AUDIENCE,
+        issuer: ISSUER,
+        algorithm: 'HS256',
+        expiresIn: Math.floor(TTL_MS / 1000),
     })
-    res.cookie(cfg.cookie, token, { ...cookieOpts(cfg), maxAge: cfg.ttlMs })
+    res.cookie(COOKIE, token, { ...cookieOptions, maxAge: TTL_MS })
 }
 
-export function clearSession(res, portal) {
-    res.clearCookie(PORTALS[portal].cookie, cookieOpts(PORTALS[portal]))
-}
+export const endAdminSession = (res) => res.clearCookie(COOKIE, cookieOptions)
 
-// Put this in front of every protected route: app.use('/api/admin', requirePortal('admin'), ...)
-export const requirePortal = (portal) => async (req, _res, next) => {
+export const publicAdmin = (a) => ({ id: String(a._id), name: a.name, email: a.email, role: 'admin' })
+
+/** Guard for every protected admin route. Re-checks the account on each request. */
+export const requireAdmin = async (req, res, next) => {
     try {
-        const cfg = PORTALS[portal]
-        const token = req.cookies?.[cfg.cookie]
+        const token = req.cookies?.[COOKIE]
         if (!token) throw new HttpError(401, 'Please sign in')
 
         let claims
         try {
-            claims = jwt.verify(token, cfg.secret, { audience: portal, issuer: 'orbit-motors' })
+            claims = jwt.verify(token, secret(), { audience: AUDIENCE, issuer: ISSUER, algorithms: ['HS256'] })
         } catch {
-            throw new HttpError(401, 'Session expired')
+            endAdminSession(res)
+            throw new HttpError(401, 'Session expired. Please sign in again')
         }
 
-        const principal = await MODELS[portal].findById(claims.sub)
-        if (!principal || (principal.tokenVersion ?? 0) !== claims.tv || !isUsable[portal](principal)) {
-            throw new HttpError(401, 'Session expired')
+        const admin = await Admin.findById(claims.sub)
+        if (!admin || admin.active === false || (admin.tokenVersion ?? 0) !== claims.tv) {
+            endAdminSession(res)
+            throw new HttpError(401, 'Session expired. Please sign in again')
         }
 
-        req.auth = { portal, id: principal._id, principal }
+        req.admin = admin
         next()
     } catch (err) {
         next(err)
     }
 }
 
-// Extra CSRF defence for cookie sessions: state-changing requests must come from our site.
+/** CSRF defence for cookie sessions: state-changing requests must come from our own site. */
 export const requireSameOrigin = (req, _res, next) => {
     if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next()
     const origin = req.get('origin')
-    if (origin && origin !== process.env.WEB_ORIGIN) return next(new HttpError(403, 'Blocked request'))
+    const allowed = [].concat(config.clientOrigins ?? [])
+    if (origin && !allowed.includes(origin)) return next(new HttpError(403, 'Blocked request'))
     next()
 }
