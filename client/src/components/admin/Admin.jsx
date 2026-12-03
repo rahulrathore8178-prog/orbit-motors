@@ -1,7 +1,9 @@
+// src/components/Admin.jsx
 import { useCallback, useEffect, useState } from 'react'
-import { PrimaryButton, inr } from './ui'
-import { api } from '../api'
-import { useAuth } from '../auth'
+import { PrimaryButton, inr } from '../ui'
+import { api } from '../../api'
+import { AdminAuthProvider, useAdminAuth } from '../admin/AdminAuthContext'
+import AdminAuthModal from './AdminAuthModal'
 import AdminBookings from './AdminBookings'
 import AdminServices from './AdminServices'
 
@@ -19,29 +21,49 @@ function Stat({ label, value }) {
   )
 }
 
-export default function Admin() {
-  const { user, ready, openAuth } = useAuth()
-  console.log('user', user)
+function AdminPanel() {
+  const { admin, ready, logout } = useAdminAuth()
   const [tab, setTab] = useState('bookings')
   const [stats, setStats] = useState(null)
-  const isAdmin = user?.role === 'admin'
+  const [modalOpen, setModalOpen] = useState(false)
 
-  const loadStats = useCallback(() => api.admin.stats().then(setStats).catch(() => {}), [])
+  const loadStats = useCallback(() => api.admin.stats().then(setStats).catch(() => { }), [])
+
   useEffect(() => {
-    if (isAdmin) loadStats()
-  }, [isAdmin, loadStats])
+    if (admin) loadStats()
+    else setStats(null)
+  }, [admin, loadStats])
+
+  // Show the sign-in modal whenever there's no admin session
+  // (first visit, logout, or the session expiring while the page is open).
+  useEffect(() => {
+    if (ready) setModalOpen(!admin)
+  }, [ready, admin])
 
   return (
     <section className="mx-auto min-h-[70vh] max-w-[1280px] px-5 pb-10 pt-32 lg:px-10">
-      <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Admin</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Admin</h1>
+        {admin && (
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-ink/60">
+              Signed in as <span className="font-semibold text-ink">{admin.name}</span>
+            </span>
+            <button
+              onClick={logout}
+              className="min-h-10 rounded-full border border-white/15 px-4 text-sm font-semibold text-ink/80 transition hover:border-white/30 hover:text-ink"
+            >
+              Sign out
+            </button>
+          </div>
+        )}
+      </div>
 
-      {!ready ? null : !user ? (
+      {!ready ? null : !admin ? (
         <div className="glass-strong mt-8 rounded-3xl p-10 text-center">
           <p className="text-ink/70">Sign in with an admin account to continue.</p>
-          <PrimaryButton className="mt-6" onClick={() => openAuth('login')}>Sign in</PrimaryButton>
+          <PrimaryButton className="mt-6" onClick={() => setModalOpen(true)}>Sign in</PrimaryButton>
         </div>
-      ) : !isAdmin ? (
-        <div className="glass-strong mt-8 rounded-3xl p-10 text-center text-ink/70">You don't have access to this page.</div>
       ) : (
         <>
           {stats && (
@@ -72,6 +94,16 @@ export default function Admin() {
           </div>
         </>
       )}
+
+      <AdminAuthModal open={modalOpen && !admin} onClose={() => setModalOpen(false)} />
     </section>
+  )
+}
+
+export default function Admin() {
+  return (
+    <AdminAuthProvider>
+      <AdminPanel />
+    </AdminAuthProvider>
   )
 }

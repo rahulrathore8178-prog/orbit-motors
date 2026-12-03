@@ -17,7 +17,7 @@ const port = Number(process.env.PORT) || 4000
 export const config = {
   port,
   mongoUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/orbit-motors',
-  clientOrigins: (process.env.CLIENT_ORIGIN || 'http://localhost:5173' || 'https://orbit-motors.vercel.app/').split(',').map((o) => o.trim()).filter(Boolean),
+  clientOrigins: (process.env.CLIENT_ORIGIN || 'http://localhost:5173' || 'https://orbit-motors.vercel.app').split(',').map((o) => o.trim()).filter(Boolean),
   // Number of reverse proxies in front of the API; needed for correct client IPs in rate limiting.
   trustProxy: Number(process.env.TRUST_PROXY) || 0,
 

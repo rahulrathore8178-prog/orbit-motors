@@ -38,6 +38,24 @@ export function AuthProvider({ children }) {
       dispatch(setUser(user))
     },
 
+    // Customer profile: rename a saved car's nickname (empty string clears it)
+    renameCar: async (carId, nickname) => {
+      const { user } = await api.renameCar(carId, nickname)
+      dispatch(setUser(user))
+    },
+
+    // Add a car / address; returns the newly saved item
+    addCar: async (body) => {
+      const { user } = await api.addCar(body)
+      dispatch(setUser(user))
+      return user.cars[user.cars.length - 1]
+    },
+    addAddress: async (body) => {
+      const { user } = await api.addAddress(body)
+      dispatch(setUser(user))
+      return user.addresses[user.addresses.length - 1]
+    },
+
     // Staff: email + password
     staffLogin: async (body) => {
       const { user } = await api.login(body)

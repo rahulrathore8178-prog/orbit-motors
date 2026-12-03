@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api } from '../api'
+import { api } from '../../api'
 
 const inputCls = 'w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-sm outline-none focus:border-teal-brand/60 md:py-2'
 const COLS = 'md:grid-cols-[1fr_6rem_6rem_7rem_5.5rem] md:items-center md:gap-x-4'

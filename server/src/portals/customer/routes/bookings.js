@@ -74,6 +74,9 @@ router.post(
     }
 
     if (!isBookableDate(input.date)) throw new HttpError(400, 'Choose a date within the booking window')
+    // Same-day bookings are not allowed: earliest is tomorrow (IST)
+    const todayIST = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+    if (input.date <= todayIST) throw new HttpError(400, 'Bookings open from tomorrow onwards')
     const slot = SLOTS.find((s) => s.id === input.slotId)
     if (!slot) throw new HttpError(400, 'Unknown time slot')
     if (isSlotInPast(input.date, slot.minutes)) throw new HttpError(409, 'That slot has already passed')

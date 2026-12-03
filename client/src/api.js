@@ -15,6 +15,10 @@ async function request(path, options = {}) {
 
   const data = await res.json().catch(() => null)
   if (!res.ok) {
+    const isAdminAuthCall = /^\/admin\/(login|register|me|logout)/.test(path)
+    if (res.status === 401 && path.startsWith('/admin/') && !isAdminAuthCall) {
+      window.dispatchEvent(new Event('admin:unauthorized'))
+    }
     const detail = data?.details?.map((d) => d.message).join(', ')
     throw new ApiError(res.status, detail || data?.error || 'Something went wrong. Please try again.')
   }
@@ -36,13 +40,22 @@ export const api = {
   registerCustomer: (body) => request('/auth/register', { method: 'POST', body: JSON.stringify(body) }),
   brands: () => request('/vehicles/brands'),
   models: (brandId) => request(`/vehicles/brands/${encodeURIComponent(brandId)}/models`),
+  renameCar: (id, nickname) =>
+    request(`/auth/me/cars/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ nickname }) }),
+  addCar: (body) => request('/auth/me/cars', { method: 'POST', body: JSON.stringify(body) }),
+  addAddress: (body) => request('/auth/me/addresses', { method: 'POST', body: JSON.stringify(body) }),
   registerCustomer: (body) => request('/auth/register', { method: 'POST', body: JSON.stringify(body) }),
   logout: () => request('/auth/logout', { method: 'POST' }),
   myBookings: () => request('/bookings/mine'),
   cancelBooking: (code) => request(`/bookings/${encodeURIComponent(code)}/cancel`, { method: 'PATCH' }),
   createPaymentOrder: (code) => request('/payments/order', { method: 'POST', body: JSON.stringify({ code }) }),
   verifyPayment: (body) => request('/payments/verify', { method: 'POST', body: JSON.stringify(body) }),
+
   admin: {
+    me: () => request('/admin/me'),
+    login: (body) => request('/admin/login', { method: 'POST', body: JSON.stringify(body) }),
+    register: (body) => request('/admin/register', { method: 'POST', body: JSON.stringify(body) }),
+    logout: () => request('/admin/logout', { method: 'POST' }),
     stats: () => request('/admin/stats'),
     bookings: (params) => request(`/admin/bookings?${params}`),
     setStatus: (code, status) =>
