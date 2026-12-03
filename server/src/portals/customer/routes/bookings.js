@@ -2,7 +2,6 @@ import { Router } from 'express'
 import { randomBytes } from 'node:crypto'
 import { z } from 'zod'
 import { Service } from '../../../shared/models/Service.js'
-import { Car } from '../../../shared/models/Car.js'
 import { Booking, ACTIVE_STATUSES, PAYMENT_METHODS } from '../../../shared/models/Booking.js'
 import { CITIES, SLOTS, DOORSTEP_FEE, paymentsEnabled } from '../../../config/index.js'
 import { isBookableDate, isSlotInPast } from '../../../shared/utils/time.js'
@@ -11,12 +10,14 @@ import { publicView } from '../utils/views.js'
 import { expireUnpaidBookings, refundBooking } from '../../../shared/services/payments.js'
 import { assertJobNotStarted, cancelJob } from '../../rider/services/dispatchService.js'
 import { loadUser, requireAuth } from '../../../shared/middleware/auth.js'
+import { resolveVehicle } from '../../../shared/data/vehicles.js'
 
 const router = Router()
 router.use(loadUser)
 
 const bookingInput = z.object({
-  carId: z.string().min(1),
+  brandId: z.string().min(1),
+  modelId: z.string().min(1),
   serviceId: z.string().min(1),
   slotId: z.string().min(1),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -77,21 +78,20 @@ router.post(
     if (!slot) throw new HttpError(400, 'Unknown time slot')
     if (isSlotInPast(input.date, slot.minutes)) throw new HttpError(409, 'That slot has already passed')
 
-    const [car, service] = await Promise.all([
-      Car.findOne({ key: input.carId, active: true }).lean(),
-      Service.findOne({ key: input.serviceId, active: true }).lean(),
-    ])
-    if (!car) throw new HttpError(400, 'Unknown car')
+    const vehicle = resolveVehicle(input.brandId, input.modelId)
+    if (!vehicle) throw new HttpError(400, 'Unknown car')
+    const service = await Service.findOne({ key: input.serviceId, active: true }).lean()
     if (!service) throw new HttpError(400, 'Unknown service')
 
-    const price = Math.round(service.price * car.multiplier)
+    const price = Math.round(service.price * vehicle.multiplier)
     await expireUnpaidBookings()
     try {
       const booking = await Booking.create({
         code: newCode(),
         user: req.user?._id,
-        carKey: car.key,
-        carLabel: car.label,
+        carKey: vehicle.id,
+        carLabel: vehicle.label,
+        carCategory: vehicle.category,
         serviceKey: service.key,
         serviceName: service.name,
         duration: service.duration,

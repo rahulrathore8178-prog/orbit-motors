@@ -2,18 +2,88 @@ import mongoose from 'mongoose'
 
 export const ROLES = ['customer', 'admin']
 
+const carSchema = new mongoose.Schema({
+  nickname: { type: String, trim: true, maxlength: 30, default: '' },
+  brandId: { type: String, required: true },
+  modelId: { type: String, required: true },
+  label: { type: String, required: true }, // e.g. "Hyundai Creta"
+  category: { type: String, default: '' },
+  plate: { type: String, required: true, uppercase: true, trim: true },
+  isDefault: { type: Boolean, default: false },
+})
+
+const addressSchema = new mongoose.Schema({
+  label: { type: String, required: true, trim: true, maxlength: 30 }, // Home, Office, or anything the customer types
+  house: { type: String, required: true, trim: true, maxlength: 60 },
+  building: { type: String, trim: true, maxlength: 80, default: '' },
+  street: { type: String, required: true, trim: true, maxlength: 120 },
+  landmark: { type: String, trim: true, maxlength: 80, default: '' },
+  pincode: { type: String, required: true, match: /^[1-9]\d{5}$/ },
+  city: { type: String, required: true, trim: true },
+  location: { lat: Number, lng: Number, accuracy: Number },
+  isDefault: { type: Boolean, default: false },
+})
+
+const upTo10 = [(v) => v.length <= 10, 'You can save up to 10 entries']
+
 const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
-    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-    passwordHash: { type: String, required: true },
-    phone: { type: String, default: '' },
+    // Customers sign in with their phone (OTP). Email is optional for now.
+    phone: { type: String, trim: true },
+    email: { type: String, lowercase: true, trim: true },
+    // Only admins have a password (argon2). Customers never do.
+    passwordHash: { type: String },
     role: { type: String, enum: ROLES, default: 'customer' },
     lastService: { type: String, default: '' },
+    cars: { type: [carSchema], validate: upTo10 },
+    addresses: { type: [addressSchema], validate: upTo10 },
   },
   { timestamps: true },
 )
 
+// Ignore empty legacy values while keeping set phone numbers and emails unique.
+userSchema.index(
+  { phone: 1 },
+  { unique: true, partialFilterExpression: { phone: { $type: 'string', $gt: '' } } },
+)
+userSchema.index(
+  { email: 1 },
+  { unique: true, partialFilterExpression: { email: { $type: 'string', $gt: '' } } },
+)
+
 export const User = mongoose.model('User', userSchema)
 
-export const publicUser = (u) => ({ id: String(u._id), name: u.name, email: u.email, phone: u.phone, role: u.role })
+const publicCar = (c) => ({
+  id: String(c._id),
+  nickname: c.nickname,
+  brandId: c.brandId,
+  modelId: c.modelId,
+  label: c.label,
+  category: c.category,
+  plate: c.plate,
+  isDefault: c.isDefault,
+})
+
+const publicAddress = (a) => ({
+  id: String(a._id),
+  label: a.label,
+  house: a.house,
+  building: a.building,
+  street: a.street,
+  landmark: a.landmark,
+  pincode: a.pincode,
+  city: a.city,
+  location: a.location?.lat != null ? { lat: a.location.lat, lng: a.location.lng, accuracy: a.location.accuracy } : null,
+  isDefault: a.isDefault,
+})
+
+export const publicUser = (u) => ({
+  id: String(u._id),
+  name: u.name,
+  email: u.email ?? '',
+  phone: u.phone ?? '',
+  role: u.role,
+  cars: (u.cars ?? []).map(publicCar),
+  addresses: (u.addresses ?? []).map(publicAddress),
+})

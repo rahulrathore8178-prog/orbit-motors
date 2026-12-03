@@ -16,6 +16,8 @@ import {
     faqs,
     supportChannels,
 } from '../../utils/customerDummy'
+import { useSelector } from 'react-redux'
+import { useAuth } from '../../auth'
 
 const inr = (n) => '₹' + n.toLocaleString('en-IN')
 const fmtDate = (iso) =>
@@ -553,6 +555,8 @@ function Help() {
 export default function CustomerHome({ update }) {
     const navigate = useNavigate()
     const { cars, services: catalogServices } = useCatalog()
+    const { user } = useAuth()
+    console.log("User from redux state:", user); // Debugging line to check the user state
 
     // Pre-fills the booking state, then jumps to the booking section on the landing page.
     // Ids that don't exist in the real catalog are dropped, so dummy ids never break the form.

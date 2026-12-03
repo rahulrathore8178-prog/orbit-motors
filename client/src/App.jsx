@@ -12,10 +12,12 @@ import Booking from './components/Booking'
 import MyBookings from './components/MyBookings'
 import Admin from './components/Admin'
 import { Reviews, Banner, Footer } from './components/Footer'
-import CustomerHome from './components/home/CustomerHome'
+import CustomerHome from './components/customer/CustomerHome'
 import RiderApp from './rider/RiderApp'
 import ProtectedRoute, { GuestOnly } from './utils/ProtectedRoute'
 import BecomePartner from './components/servicepartner/BecomePartner'
+import Login from './components/customer/Login'
+import Register from './components/customer/Register'
 
 const blankBooking = (catalog, user) => ({
   carId: catalog.cars.some((c) => c.id === 'creta') ? 'creta' : catalog.cars[0]?.id,
@@ -109,6 +111,9 @@ function Site({ catalog }) {
               </GuestOnly>
             }
           />
+
+          <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
+          <Route path="/register" element={<GuestOnly><Register /></GuestOnly>} />
 
           {/* Customer only */}
           <Route

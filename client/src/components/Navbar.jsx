@@ -24,7 +24,7 @@ function Anchor({ href, onHome, base = '/', ...props }) {
 
 export default function Navbar({ city, setCity }) {
   const { cities } = useCatalog()
-  const { user, openAuth, logout } = useAuth()
+  const { user, logout } = useAuth()
   const { pathname } = useLocation()
 
   const isCustomer = pathname.startsWith('/home')
@@ -224,12 +224,12 @@ export default function Navbar({ city, setCity }) {
               )}
             </div>
           ) : (
-            <button
-              onClick={() => openAuth('login')}
+            <Link
+              to="/login"
               className="glass rounded-full px-6 py-2.5 text-sm font-semibold transition hover:border-teal-brand/50 hover:bg-white/10"
             >
               Sign in
-            </button>
+            </Link>
           )}
           <Anchor onHome={onHome} base={base} href={ctaHref}>
             <PrimaryButton className="!px-5 !py-2.5 text-sm">
@@ -317,15 +317,13 @@ export default function Navbar({ city, setCity }) {
                 </button>
               </>
             ) : (
-              <button
-                onClick={() => {
-                  setOpen(false)
-                  openAuth('login')
-                }}
+              <Link
+                to="/login"
+                onClick={() => setOpen(false)}
                 className="rounded-xl px-3 py-3 text-left font-medium hover:bg-teal-brand/10"
               >
                 Sign in
-              </button>
+              </Link>
             )}
           </div>
           <Anchor onHome={onHome} base={base} href={ctaHref} onClick={() => setOpen(false)}>

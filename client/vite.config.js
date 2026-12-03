@@ -7,7 +7,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': process.env.API_URL || 'https://orbit-motors.onrender.com',
-      '/uploads': process.env.API_URL || 'https://orbit-motors.onrender.com/uploads',
+      '/uploads': process.env.API_URL || 'https://orbit-motors.onrender.com',
     },
   },
 })

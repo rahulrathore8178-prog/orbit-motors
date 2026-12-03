@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon, PrimaryButton, inr } from './ui'
 import { api } from '../api'
@@ -7,8 +7,24 @@ import { priceFor, useCatalog } from '../catalog'
 import { dateRange, dayLabel, dayOfMonth, weekday } from '../dates'
 import { PaymentCancelled, payForBooking } from '../payments'
 
-const STEPS = ['Car', 'Service', 'Slot', 'Confirm']
+const STEPS = ['Brand', 'Car', 'Service', 'Slot', 'Confirm']
 const PHONE_RE = /^\+?\d{10,13}$/
+const ONLINE_READY = false // flip to true once Razorpay is connected
+
+const CATALOG_BASE = '/api'
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000'
+const getVehicles = async (path) => {
+  const res = await fetch(`${API_BASE}${CATALOG_BASE}/vehicles${path}`)
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.message || 'Could not load cars. Please try again.')
+  console.log(`GET ${CATALOG_BASE}/vehicles${path} =>`, res.status, data)
+  return data
+}
+
+const monogram = (name) => {
+  const w = name.split(' ')
+  return (w.length > 1 ? w[0][0] + w[1][0] : name.slice(0, 2)).toUpperCase()
+}
 
 const optionCls = (active) =>
   `flex items-center gap-4 rounded-2xl border p-5 text-left transition hover:-translate-y-0.5 ${active
@@ -16,43 +32,147 @@ const optionCls = (active) =>
     : 'border-white/10 bg-white/5 hover:border-teal-brand/40 hover:bg-white/10'
   }`
 
+const tileCls = (active) =>
+  `flex flex-col items-center gap-3 rounded-2xl border p-5 text-center transition hover:-translate-y-0.5 ${active
+    ? 'border-teal-brand bg-teal-brand/10 shadow-lg shadow-teal-brand/15'
+    : 'border-white/10 bg-white/5 hover:border-teal-brand/40 hover:bg-white/10'
+  }`
+
+const pillCls = (active) =>
+  `shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition ${active
+    ? 'border-teal-brand bg-teal-brand text-black shadow-lg shadow-teal-brand/30'
+    : 'border-white/10 bg-white/5 hover:border-teal-brand/40 hover:bg-white/10'
+  }`
+
 const fieldCls =
   'flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3.5 focus-within:border-teal-brand/60'
 
+const Skeleton = ({ n = 6, cls = 'h-24' }) => (
+  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+    {Array.from({ length: n }).map((_, i) => (
+      <div key={i} className={`${cls} animate-pulse rounded-2xl border border-white/10 bg-white/5`} />
+    ))}
+  </div>
+)
+
+const LoadError = ({ message, onRetry }) => (
+  <div role="alert" className="rounded-2xl border border-red-400/30 bg-red-500/10 p-5 text-sm text-red-300">
+    {message}{' '}
+    <button onClick={onRetry} className="font-semibold text-teal-brand hover:underline">Try again</button>
+  </div>
+)
+
 export default function Booking({ booking, update, reset, city }) {
-  const { cars, services, slots, slotsLoading, slotsError, today, windowDays, onlinePayments, refreshSlots } = useCatalog()
+  const { services, slots, slotsLoading, slotsError, today, windowDays, refreshSlots } = useCatalog()
   const { user } = useAuth()
-  const { step, carId, serviceId, slotId, date, address, customerName, phone, paymentMethod, done, result } = booking
+  const { step, brandId, modelId, serviceId, slotId, date, address, customerName, phone, paymentMethod, done, result } = booking
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [held, setHeld] = useState(null) // booking created but still awaiting payment
-  const car = cars.find((c) => c.id === carId)
+
+  // vehicle catalog (served by backend)
+  const [brands, setBrands] = useState([])
+  const [brandsLoading, setBrandsLoading] = useState(true)
+  const [brandsError, setBrandsError] = useState('')
+  const [models, setModels] = useState([])
+  const [categories, setCategories] = useState([])
+  const [modelsLoading, setModelsLoading] = useState(false)
+  const [modelsError, setModelsError] = useState('')
+  const [query, setQuery] = useState('')
+  const [cat, setCat] = useState('all')
+  const [modelsTick, setModelsTick] = useState(0)
+
+  const loadBrands = useCallback(() => {
+    setBrandsLoading(true)
+    setBrandsError('')
+    getVehicles('/brands')
+      .then((d) => setBrands(d.brands))
+      .catch((e) => setBrandsError(e.message))
+      .finally(() => setBrandsLoading(false))
+  }, [])
+
+  useEffect(() => { loadBrands() }, [loadBrands])
+
+  useEffect(() => {
+    if (!brandId) { setModels([]); return }
+    let off = false
+    setModels([])
+    setModelsLoading(true)
+    setModelsError('')
+    getVehicles(`/brands/${brandId}/models`)
+      .then((d) => {
+        if (!off) {
+          setModels(d.models ?? [])
+          setCategories(d.categories ?? [])
+        }
+      })
+      .catch((e) => { if (!off) setModelsError(e.message) })
+      .finally(() => { if (!off) setModelsLoading(false) })
+    return () => { off = true }
+  }, [brandId, modelsTick])
+
+  // online payments are not live yet: default to pay-after-wash
+  useEffect(() => {
+    if (!ONLINE_READY && paymentMethod === 'online') update({ paymentMethod: 'on_service' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const brand = brands.find((b) => b.id === brandId)
+  const vehicle = models.find((m) => m.id === modelId)
+  // bridge so existing priceFor(service, car) keeps working: price is driven by body category
+  const carForPrice = vehicle
+    ? { id: vehicle.category, key: vehicle.category, label: vehicle.label, type: vehicle.categoryLabel, multiplier: vehicle.multiplier }
+    : null
+  const priceOf = (s) => (carForPrice ? priceFor(s, carForPrice) : 0)
   const service = services.find((s) => s.id === serviceId)
   const slot = slots.find((s) => s.id === slotId)
-  const price = service ? priceFor(service, car) : 0
+  const price = service ? priceOf(service) : 0
   const fee = service ? 49 : 0
   const total = price + fee
   const contactValid = customerName.trim().length >= 2 && PHONE_RE.test(phone.trim())
 
+  const q = query.trim().toLowerCase()
+  const filtered = models.filter((m) => (cat === 'all' || m.category === cat) && m.name.toLowerCase().includes(q))
+  const groups = categories
+    .map((c) => ({ ...c, items: filtered.filter((m) => m.category === c.id) }))
+    .filter((g) => g.items.length)
+
   const canNext =
-    (step === 0 && carId) ||
-    (step === 1 && serviceId) ||
-    (step === 2 && slotId && address.trim().length > 2) ||
-    (step === 3 && contactValid)
+    (step === 0 && brandId) ||
+    (step === 1 && modelId && vehicle) ||
+    (step === 2 && serviceId) ||
+    (step === 3 && slotId && address.trim().length > 2) ||
+    (step === 4 && contactValid && vehicle && service && slot)
 
   const goTo = (s) => {
     setError('')
     update({ step: s })
   }
 
+  const pickBrand = (id) => {
+    if (id !== brandId) {
+      update({ brandId: id, modelId: '' })
+      setModels([])
+      setCategories([])
+      setQuery('')
+      setCat('all')
+    }
+  }
+
   const submit = async () => {
+    if (paymentMethod === 'online' && !ONLINE_READY) {
+      setError('Online payment is coming soon. Please choose "Pay after the wash" to confirm your booking.')
+      return
+    }
     setSubmitting(true)
     setError('')
     try {
       let created = held
       if (!created) {
         created = await api.createBooking({
-          carId, serviceId, slotId, date, city,
+          brandId,
+          modelId,
+          serviceId, slotId, date, city,
           address: address.trim(),
           customerName: customerName.trim(),
           phone: phone.trim(),
@@ -74,7 +194,7 @@ export default function Booking({ booking, update, reset, city }) {
         if (e.status === 409) {
           setHeld(null)
           refreshSlots()
-          update({ slotId: '', step: 2 })
+          update({ slotId: '', step: 3 })
         }
       }
     } finally {
@@ -131,45 +251,106 @@ export default function Booking({ booking, update, reset, city }) {
                     <button onClick={() => i < step && !locked && goTo(i)} className="flex items-center gap-2">
                       <span
                         className={`grid h-9 w-9 place-items-center rounded-full text-sm font-bold transition ${i <= step
-                            ? 'bg-teal-brand text-black shadow-lg shadow-teal-brand/30'
-                            : 'border border-white/15 bg-white/5 text-ink/50'
+                          ? 'bg-teal-brand text-black shadow-lg shadow-teal-brand/30'
+                          : 'border border-white/15 bg-white/5 text-ink/50'
                           }`}
                       >
                         {i < step ? <Icon name="Check" className="h-4 w-4" strokeWidth={3} /> : i + 1}
                       </span>
-                      <span className={`hidden text-sm font-semibold sm:block ${i <= step ? '' : 'text-ink/50'}`}>
+                      <span className={`hidden text-sm font-semibold md:block ${i <= step ? '' : 'text-ink/50'}`}>
                         {label}
                       </span>
                     </button>
                     {i < STEPS.length - 1 && (
-                      <span className={`mx-3 h-0.5 flex-1 rounded ${i < step ? 'bg-teal-brand' : 'bg-white/10'}`} />
+                      <span className={`mx-2 h-0.5 flex-1 rounded sm:mx-3 ${i < step ? 'bg-teal-brand' : 'bg-white/10'}`} />
                     )}
                   </li>
                 ))}
               </ol>
 
               <div key={step} className="animate-slide-in min-h-[300px]">
+                {/* STEP 0 — Brand */}
                 {step === 0 && (
                   <>
-                    <h3 className="mb-5 text-xl font-bold">Which car are we washing?</h3>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      {cars.map((c) => (
-                        <button key={c.id} onClick={() => update({ carId: c.id })} className={optionCls(carId === c.id)}>
-                          <span className="grid h-12 w-12 place-items-center rounded-xl bg-white/10">
-                            <Icon name="Car" className="h-6 w-6 text-teal-brand" />
-                          </span>
-                          <span className="flex-1">
-                            <span className="block font-bold">{c.label}</span>
-                            <span className="text-sm text-ink/60">{c.type}</span>
-                          </span>
-                          {carId === c.id && <Icon name="Check" className="h-5 w-5 text-teal-brand" />}
-                        </button>
-                      ))}
-                    </div>
+                    <h3 className="mb-5 text-xl font-bold">Which company is your car?</h3>
+                    {brandsLoading ? (
+                      <Skeleton n={6} cls="h-32" />
+                    ) : brandsError ? (
+                      <LoadError message={brandsError} onRetry={loadBrands} />
+                    ) : (
+                      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                        {brands.map((b) => (
+                          <button key={b.id} onClick={() => pickBrand(b.id)} className={tileCls(brandId === b.id)}>
+                            <span className={`grid h-14 w-14 place-items-center rounded-2xl text-lg font-extrabold transition ${brandId === b.id ? 'bg-teal-brand text-black shadow-lg shadow-teal-brand/30' : 'bg-white/10 text-teal-brand'}`}>
+                              {monogram(b.name)}
+                            </span>
+                            <span>
+                              <span className="block font-bold">{b.name}</span>
+                              <span className="text-xs text-ink/60">{b.modelCount} models</span>
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </>
                 )}
 
+                {/* STEP 1 — Car model */}
                 {step === 1 && (
+                  <>
+                    <h3 className="mb-5 text-xl font-bold">Which {brand?.name ?? ''} car?</h3>
+                    <label className={`mb-4 ${fieldCls}`}>
+                      <Icon name="Car" className="h-5 w-5 text-teal-brand" />
+                      <input
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                        placeholder="Search your car"
+                        maxLength={40}
+                        className="w-full bg-transparent font-medium outline-none placeholder:text-ink/40"
+                      />
+                    </label>
+                    <div className="mb-6 flex gap-2 overflow-x-auto pb-1">
+                      <button onClick={() => setCat('all')} className={pillCls(cat === 'all')}>All</button>
+                      {categories.map((c) => (
+                        <button key={c.id} onClick={() => setCat(c.id)} className={pillCls(cat === c.id)}>
+                          {c.label}
+                        </button>
+                      ))}
+                    </div>
+                    {modelsLoading ? (
+                      <Skeleton n={6} cls="h-24" />
+                    ) : modelsError ? (
+                      <LoadError message={modelsError} onRetry={() => setModelsTick((t) => t + 1)} />
+                    ) : groups.length === 0 ? (
+                      <p className="text-sm text-ink/60">No cars match your search.</p>
+                    ) : (
+                      <div className="space-y-7">
+                        {groups.map((g) => (
+                          <div key={g.id}>
+                            <p className="mb-3 text-sm font-semibold uppercase tracking-widest text-ink/50">{g.label}</p>
+                            <div className="grid gap-4 sm:grid-cols-2">
+                              {g.items.map((m) => (
+                                <button key={m.id} onClick={() => update({ modelId: m.id })} className={optionCls(modelId === m.id)}>
+                                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white/10">
+                                    <Icon name="Car" className="h-6 w-6 text-teal-brand" />
+                                  </span>
+                                  <span className="flex-1">
+                                    <span className="block font-bold">{m.name}</span>
+                                    <span className="text-sm text-ink/60">{m.categoryLabel}</span>
+                                  </span>
+                                  {modelId === m.id && <Icon name="Check" className="h-5 w-5 text-teal-brand" />}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {/* STEP 2 — Service */}
+                {step === 2 && (
                   <>
                     <h3 className="mb-5 text-xl font-bold">Pick a wash package</h3>
                     <div className="grid gap-4">
@@ -195,7 +376,7 @@ export default function Booking({ booking, update, reset, city }) {
                           </span>
                           <span className="text-right">
                             <span className="block text-lg font-extrabold text-teal-brand">
-                              {inr(priceFor(s, car))}
+                              {carForPrice ? inr(priceOf(s)) : '—'}
                             </span>
                             <span className="text-xs text-ink/60">{s.duration} min</span>
                           </span>
@@ -205,7 +386,8 @@ export default function Booking({ booking, update, reset, city }) {
                   </>
                 )}
 
-                {step === 2 && (
+                {/* STEP 3 — Where and when */}
+                {step === 3 && (
                   <>
                     <h3 className="mb-5 text-xl font-bold">Where and when?</h3>
                     <label className={`mb-6 ${fieldCls}`}>
@@ -225,8 +407,8 @@ export default function Booking({ booking, update, reset, city }) {
                           key={d}
                           onClick={() => update({ date: d })}
                           className={`min-w-[4.25rem] rounded-xl border px-3 py-2.5 text-center transition ${date === d
-                              ? 'border-teal-brand bg-teal-brand text-black shadow-lg shadow-teal-brand/30'
-                              : 'border-white/10 bg-white/5 hover:-translate-y-0.5 hover:border-teal-brand/40 hover:bg-white/10'
+                            ? 'border-teal-brand bg-teal-brand text-black shadow-lg shadow-teal-brand/30'
+                            : 'border-white/10 bg-white/5 hover:-translate-y-0.5 hover:border-teal-brand/40 hover:bg-white/10'
                             }`}
                         >
                           <span className="block text-xs font-semibold opacity-70">{d === today ? 'Today' : weekday(d)}</span>
@@ -245,10 +427,10 @@ export default function Booking({ booking, update, reset, city }) {
                           disabled={s.taken}
                           onClick={() => update({ slotId: s.id })}
                           className={`rounded-xl border px-3 py-3 text-sm font-semibold transition ${s.taken
-                              ? 'cursor-not-allowed border-transparent bg-white/5 text-ink/25 line-through'
-                              : slotId === s.id
-                                ? 'border-teal-brand bg-teal-brand text-black shadow-lg shadow-teal-brand/30'
-                                : 'border-white/10 bg-white/5 hover:-translate-y-0.5 hover:border-teal-brand/40 hover:bg-white/10'
+                            ? 'cursor-not-allowed border-transparent bg-white/5 text-ink/25 line-through'
+                            : slotId === s.id
+                              ? 'border-teal-brand bg-teal-brand text-black shadow-lg shadow-teal-brand/30'
+                              : 'border-white/10 bg-white/5 hover:-translate-y-0.5 hover:border-teal-brand/40 hover:bg-white/10'
                             }`}
                         >
                           {s.label}
@@ -261,12 +443,13 @@ export default function Booking({ booking, update, reset, city }) {
                   </>
                 )}
 
-                {step === 3 && (
+                {/* STEP 4 — Confirm */}
+                {step === 4 && (
                   <>
                     <h3 className="mb-5 text-xl font-bold">Review & confirm</h3>
                     <div className="space-y-4 rounded-2xl border border-white/10 bg-white/5 p-6">
                       {[
-                        ['Car', `${car.label} (${car.type})`],
+                        ['Car', vehicle ? `${vehicle.label} (${vehicle.categoryLabel})` : '—'],
                         ['Service', service?.name],
                         ['When', `${dayLabel(date, today)}, ${slot?.label}`],
                         ['Where', `${address}, ${city}`],
@@ -302,31 +485,34 @@ export default function Booking({ booking, update, reset, city }) {
                         />
                       </label>
                     </div>
-                    {onlinePayments ? (
-                      <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                        {[
-                          ['online', 'CreditCard', 'Pay online now', 'UPI, cards, netbanking'],
-                          ['on_service', 'House', 'Pay after the wash', 'Cash or UPI at your door'],
-                        ].map(([value, icon, title, hint]) => (
-                          <button
-                            key={value}
-                            type="button"
-                            disabled={locked}
-                            onClick={() => update({ paymentMethod: value })}
-                            className={`${optionCls(paymentMethod === value)} disabled:cursor-not-allowed disabled:opacity-60`}
-                          >
-                            <Icon name={icon} className="h-6 w-6 shrink-0 text-teal-brand" />
-                            <span className="flex-1">
-                              <span className="block font-bold">{title}</span>
-                              <span className="text-sm text-ink/60">{hint}</span>
+                    <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                      {[
+                        ['online', 'CreditCard', 'Pay online now', 'UPI, cards, netbanking'],
+                        ['on_service', 'House', 'Pay after the wash', 'Cash or UPI at your door'],
+                      ].map(([value, icon, title, hint]) => (
+                        <button
+                          key={value}
+                          type="button"
+                          disabled={locked}
+                          onClick={() => { setError(''); update({ paymentMethod: value }) }}
+                          className={`${optionCls(paymentMethod === value)} disabled:cursor-not-allowed disabled:opacity-60`}
+                        >
+                          <Icon name={icon} className="h-6 w-6 shrink-0 text-teal-brand" />
+                          <span className="flex-1">
+                            <span className="flex items-center gap-2 font-bold">
+                              {title}
+                              {value === 'online' && !ONLINE_READY && (
+                                <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase text-ink/70">
+                                  Soon
+                                </span>
+                              )}
                             </span>
-                            {paymentMethod === value && <Icon name="Check" className="h-5 w-5 text-teal-brand" />}
-                          </button>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="mt-4 text-sm text-ink/60">Payment is collected after the wash.</p>
-                    )}
+                            <span className="text-sm text-ink/60">{hint}</span>
+                          </span>
+                          {paymentMethod === value && <Icon name="Check" className="h-5 w-5 text-teal-brand" />}
+                        </button>
+                      ))}
+                    </div>
                   </>
                 )}
               </div>
@@ -347,9 +533,9 @@ export default function Booking({ booking, update, reset, city }) {
                 </button>
                 <PrimaryButton
                   disabled={!canNext || submitting}
-                  onClick={() => (step === 3 ? submit() : goTo(step + 1))}
+                  onClick={() => (step === 4 ? submit() : goTo(step + 1))}
                 >
-                  {step === 3
+                  {step === 4
                     ? submitting
                       ? 'Processing…'
                       : paymentMethod === 'online'
@@ -365,16 +551,17 @@ export default function Booking({ booking, update, reset, city }) {
             <aside className="glass h-fit rounded-3xl p-6 lg:sticky lg:top-28">
               <h4 className="font-bold">Your wash</h4>
               <div className="mt-5 space-y-3 text-sm">
-                <div className="flex justify-between"><span className="text-ink/60">Car</span><span className="font-semibold">{car.label}</span></div>
+                <div className="flex justify-between gap-4"><span className="text-ink/60">Car</span><span className="text-right font-semibold">{vehicle?.label ?? brand?.name ?? '—'}</span></div>
+                <div className="flex justify-between"><span className="text-ink/60">Type</span><span className="font-semibold">{vehicle?.categoryLabel ?? '—'}</span></div>
                 <div className="flex justify-between"><span className="text-ink/60">Service</span><span className="font-semibold">{service?.name ?? '—'}</span></div>
                 <div className="flex justify-between"><span className="text-ink/60">Time</span><span className="font-semibold">{slot ? `${dayLabel(date, today)}, ${slot.label}` : '—'}</span></div>
                 <div className="flex justify-between"><span className="text-ink/60">Duration</span><span className="font-semibold">{service ? `${service.duration} min` : '—'}</span></div>
               </div>
               <div className="my-5 h-px bg-white/10" />
               <div className="space-y-2.5 text-sm">
-                <div className="flex justify-between"><span className="text-ink/60">Wash</span><span>{service ? inr(price) : '—'}</span></div>
+                <div className="flex justify-between"><span className="text-ink/60">Wash</span><span>{service && carForPrice ? inr(price) : '—'}</span></div>
                 <div className="flex justify-between"><span className="text-ink/60">Doorstep fee</span><span>{service ? inr(fee) : '—'}</span></div>
-                <div className="flex justify-between pt-1 text-lg font-extrabold"><span>Total</span><span className="text-teal-brand">{service ? inr(total) : '—'}</span></div>
+                <div className="flex justify-between pt-1 text-lg font-extrabold"><span>Total</span><span className="text-teal-brand">{service && carForPrice ? inr(total) : '—'}</span></div>
               </div>
             </aside>
           </div>
@@ -382,4 +569,4 @@ export default function Booking({ booking, update, reset, city }) {
       </div>
     </section>
   )
-}
+} 

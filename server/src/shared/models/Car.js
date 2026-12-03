@@ -7,6 +7,7 @@ const carSchema = new mongoose.Schema(
     type: { type: String, required: true },
     multiplier: { type: Number, required: true, min: 0 },
     active: { type: Boolean, default: true },
+    carCategory: { type: String },
   },
   { timestamps: true },
 )
