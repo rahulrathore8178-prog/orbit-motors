@@ -23,7 +23,7 @@ const MAX_ATTEMPTS = 5
 // Short-lived proof that a new phone number was verified; only sent to /api/auth/*.
 const REG_COOKIE = 'om_reg'
 const REG_MAX_AGE_MS = 20 * 60 * 1000
-const regCookieOptions = { httpOnly: true, sameSite: 'lax', secure: isProd, path: '/api/auth' }
+const regCookieOptions = { httpOnly: true, sameSite: isProd ? 'none' : 'lax', secure: isProd, path: '/api/auth' }
 
 const phoneField = z.string().trim().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit mobile number')
 const toE164 = (p) => `+91${p}`

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon, PrimaryButton, inr } from './ui'
-import { api } from '../api'
+import { API_BASE, api } from '../api'
 import { useAuth } from '../auth'
 import { priceFor, useCatalog } from '../catalog'
 import { dateRange, dayLabel, dayOfMonth, weekday } from '../dates'
@@ -12,7 +12,6 @@ const PHONE_RE = /^\+?\d{10,13}$/
 const ONLINE_READY = false // flip to true once Razorpay is connected
 
 const CATALOG_BASE = '/api'
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 const getVehicles = async (path) => {
   const res = await fetch(`${API_BASE}${CATALOG_BASE}/vehicles${path}`)
   const data = await res.json().catch(() => ({}))

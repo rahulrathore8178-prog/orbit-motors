@@ -5,10 +5,16 @@ export class ApiError extends Error {
   }
 }
 
+export const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
+
 async function request(path, options = {}) {
   let res
   try {
-    res = await fetch(`/api${path}`, { headers: { 'Content-Type': 'application/json' }, ...options })
+    res = await fetch(`${API_BASE}/api${path}`, {
+      ...options,
+      headers: { 'Content-Type': 'application/json', ...options.headers },
+      credentials: 'include',
+    })
   } catch {
     throw new ApiError(0, 'Cannot reach the server. Please check your connection and try again.')
   }
