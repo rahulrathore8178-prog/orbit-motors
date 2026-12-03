@@ -1,4 +1,6 @@
-const BASE = '/api/rider'
+import { API_BASE } from '../api'
+
+const BASE = `${API_BASE}/api/rider`
 const REFRESH_KEY = 'om_rider_refresh'
 
 export class RiderApiError extends Error {
