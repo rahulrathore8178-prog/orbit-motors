@@ -1,0 +1,499 @@
+[
+  {
+    "brandId": "MARUTI",
+    "brandName": "Maruti Suzuki",
+    "models": [
+      {
+        "modelId": "ALTO_K10",
+        "modelName": "Alto K10",
+        "categoryId": "HATCHBACK"
+      },
+      {
+        "modelId": "S_PRESSO",
+        "modelName": "S-Presso",
+        "categoryId": "HATCHBACK"
+      },
+      {
+        "modelId": "CELERIO",
+        "modelName": "Celerio",
+        "categoryId": "HATCHBACK"
+      },
+      {
+        "modelId": "WAGON_R",
+        "modelName": "WagonR",
+        "categoryId": "HATCHBACK"
+      },
+      {
+        "modelId": "SWIFT",
+        "modelName": "Swift",
+        "categoryId": "HATCHBACK"
+      },
+      {
+        "modelId": "BALENO",
+        "modelName": "Baleno",
+        "categoryId": "HATCHBACK"
+      },
+      {
+        "modelId": "IGNIS",
+        "modelName": "Ignis",
+        "categoryId": "HATCHBACK"
+      },
+      {
+        "modelId": "DZIRE",
+        "modelName": "Dzire",
+        "categoryId": "SEDAN"
+      },
+      {
+        "modelId": "CIAZ",
+        "modelName": "Ciaz",
+        "categoryId": "SEDAN"
+      },
+      {
+        "modelId": "BREZZA",
+        "modelName": "Brezza",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "FRONX",
+        "modelName": "Fronx",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "GRAND_VITARA",
+        "modelName": "Grand Vitara",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "JIMNY",
+        "modelName": "Jimny",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "VICTORIS",
+        "modelName": "Victoris",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "E_VITARA",
+        "modelName": "e Vitara",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "ERTIGA",
+        "modelName": "Ertiga",
+        "categoryId": "MUV"
+      },
+      {
+        "modelId": "EECO",
+        "modelName": "Eeco",
+        "categoryId": "MUV"
+      },
+      {
+        "modelId": "XL6",
+        "modelName": "XL6",
+        "categoryId": "MUV"
+      },
+      {
+        "modelId": "INVICTO",
+        "modelName": "Invicto",
+        "categoryId": "MUV"
+      }
+    ]
+  },
+  {
+    "brandId": "HYUNDAI",
+    "brandName": "Hyundai",
+    "models": [
+      {
+        "modelId": "GRAND_I10_NIOS",
+        "modelName": "Grand i10 Nios",
+        "categoryId": "HATCHBACK"
+      },
+      {
+        "modelId": "I20",
+        "modelName": "i20",
+        "categoryId": "HATCHBACK"
+      },
+      {
+        "modelId": "I20_N_LINE",
+        "modelName": "i20 N Line",
+        "categoryId": "HATCHBACK"
+      },
+      {
+        "modelId": "AURA",
+        "modelName": "Aura",
+        "categoryId": "SEDAN"
+      },
+      {
+        "modelId": "VERNA",
+        "modelName": "Verna",
+        "categoryId": "SEDAN"
+      },
+      {
+        "modelId": "BAYON",
+        "modelName": "Bayon",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "EXTER",
+        "modelName": "Exter",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "VENUE",
+        "modelName": "Venue",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "VENUE_N_LINE",
+        "modelName": "Venue N Line",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "CRETA",
+        "modelName": "Creta",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "CRETA_N_LINE",
+        "modelName": "Creta N Line",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "ALCAZAR",
+        "modelName": "Alcazar",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "CRETA_ELECTRIC",
+        "modelName": "Creta Electric",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "IONIQ_5",
+        "modelName": "IONIQ 5",
+        "categoryId": "SUV"
+      }
+    ]
+  },
+  {
+    "brandId": "TOYOTA",
+    "brandName": "Toyota",
+    "models": [
+      {
+        "modelId": "GLANZA",
+        "modelName": "Glanza",
+        "categoryId": "HATCHBACK"
+      },
+      {
+        "modelId": "CAMRY",
+        "modelName": "Camry",
+        "categoryId": "SEDAN"
+      },
+      {
+        "modelId": "URBAN_CRUISER_TAISOR",
+        "modelName": "Urban Cruiser Taisor",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "URBAN_CRUISER_HYRYDER",
+        "modelName": "Urban Cruiser Hyryder",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "URBAN_CRUISER_EBELLA",
+        "modelName": "Urban Cruiser Ebella",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "HILUX",
+        "modelName": "Hilux",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "FORTUNER",
+        "modelName": "Fortuner",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "LEGENDER",
+        "modelName": "Legender",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "LAND_CRUISER_300",
+        "modelName": "Land Cruiser 300",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "RUMION",
+        "modelName": "Rumion",
+        "categoryId": "MUV"
+      },
+      {
+        "modelId": "INNOVA_CRYSTA",
+        "modelName": "Innova Crysta",
+        "categoryId": "MUV"
+      },
+      {
+        "modelId": "INNOVA_HYCROSS",
+        "modelName": "Innova Hycross",
+        "categoryId": "MUV"
+      },
+      {
+        "modelId": "VELLFIRE",
+        "modelName": "Vellfire",
+        "categoryId": "MUV"
+      }
+    ]
+  },
+  {
+    "brandId": "TATA",
+    "brandName": "Tata",
+    "models": [
+      {
+        "modelId": "TIAGO",
+        "modelName": "Tiago",
+        "categoryId": "HATCHBACK"
+      },
+      {
+        "modelId": "TIAGO_EV",
+        "modelName": "Tiago.ev",
+        "categoryId": "HATCHBACK"
+      },
+      {
+        "modelId": "ALTROZ",
+        "modelName": "Altroz",
+        "categoryId": "HATCHBACK"
+      },
+      {
+        "modelId": "AERIS",
+        "modelName": "Aeris",
+        "categoryId": "SEDAN"
+      },
+      {
+        "modelId": "PUNCH",
+        "modelName": "Punch",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "PUNCH_EV",
+        "modelName": "Punch.ev",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "NEXON",
+        "modelName": "Nexon",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "NEXON_EV",
+        "modelName": "Nexon.ev",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "CURVV",
+        "modelName": "Curvv",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "CURVV_EV",
+        "modelName": "Curvv.ev",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "SIERRA",
+        "modelName": "Sierra",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "SIERRA_EV",
+        "modelName": "Sierra.ev",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "HARRIER",
+        "modelName": "Harrier",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "HARRIER_EV",
+        "modelName": "Harrier.ev",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "SAFARI",
+        "modelName": "Safari",
+        "categoryId": "SUV"
+      }
+    ]
+  },
+  {
+    "brandId": "MAHINDRA",
+    "brandName": "Mahindra",
+    "models": [
+      {
+        "modelId": "XUV_3XO",
+        "modelName": "XUV 3XO",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "XUV_3XO_EV",
+        "modelName": "XUV 3XO EV",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "THAR",
+        "modelName": "Thar",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "THAR_ROXX",
+        "modelName": "Thar Roxx",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "SCORPIO_N",
+        "modelName": "Scorpio-N",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "SCORPIO_CLASSIC",
+        "modelName": "Scorpio Classic",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "XUV_7XO",
+        "modelName": "XUV 7XO",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "BOLERO",
+        "modelName": "Bolero",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "BOLERO_NEO",
+        "modelName": "Bolero Neo",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "BOLERO_NEO_PLUS",
+        "modelName": "Bolero Neo Plus",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "XUV400",
+        "modelName": "XUV400",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "BE_6",
+        "modelName": "BE 6",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "XEV_9E",
+        "modelName": "XEV 9e",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "XEV_9S",
+        "modelName": "XEV 9S",
+        "categoryId": "SUV"
+      }
+    ]
+  },
+  {
+    "brandId": "HONDA",
+    "brandName": "Honda",
+    "models": [
+      {
+        "modelId": "AMAZE",
+        "modelName": "Amaze",
+        "categoryId": "SEDAN"
+      },
+      {
+        "modelId": "AMAZE_2ND_GEN",
+        "modelName": "Amaze 2nd Gen",
+        "categoryId": "SEDAN"
+      },
+      {
+        "modelId": "CITY",
+        "modelName": "City",
+        "categoryId": "SEDAN"
+      },
+      {
+        "modelId": "ELEVATE",
+        "modelName": "Elevate",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "ZR_V_E_HEV",
+        "modelName": "ZR-V e:HEV",
+        "categoryId": "SUV"
+      }
+    ]
+  },
+  {
+    "brandId": "KIA",
+    "brandName": "Kia",
+    "models": [
+      {
+        "modelId": "SONET",
+        "modelName": "Sonet",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "SELTOS",
+        "modelName": "Seltos",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "SORENTO",
+        "modelName": "Sorento",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "SYROS",
+        "modelName": "Syros",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "SYROS_EV",
+        "modelName": "Syros EV",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "EV6",
+        "modelName": "EV6",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "EV9",
+        "modelName": "EV9",
+        "categoryId": "SUV"
+      },
+      {
+        "modelId": "CARENS",
+        "modelName": "Carens",
+        "categoryId": "MUV"
+      },
+      {
+        "modelId": "CARENS_CLAVIS",
+        "modelName": "Carens Clavis",
+        "categoryId": "MUV"
+      },
+      {
+        "modelId": "CARENS_CLAVIS_EV",
+        "modelName": "Carens Clavis EV",
+        "categoryId": "MUV"
+      },
+      {
+        "modelId": "CARNIVAL",
+        "modelName": "Carnival",
+        "categoryId": "MUV"
+      }
+    ]
+  }
+]
