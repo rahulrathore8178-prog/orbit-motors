@@ -18,7 +18,7 @@ function secret() {
 }
 
 // Cookie is only sent to /api/admin/*, never to customer or rider routes.
-const cookieOptions = { httpOnly: true, secure: isProd, sameSite: 'strict', path: '/api/admin' }
+const cookieOptions = { httpOnly: true, secure: isProd, sameSite: isProd ? 'none' : 'strict', path: '/api/admin' }
 
 export function startAdminSession(res, admin) {
     const token = jwt.sign({ tv: admin.tokenVersion ?? 0 }, secret(), {

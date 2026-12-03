@@ -6,7 +6,7 @@ import { HttpError, asyncHandler } from '../utils/http.js'
 const COOKIE = 'om_token'
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
 
-const cookieOptions = { httpOnly: true, sameSite: 'lax', secure: isProd, path: '/' }
+const cookieOptions = { httpOnly: true, sameSite: isProd ? 'none' : 'lax', secure: isProd, path: '/' }
 
 export function startSession(res, user) {
   const token = jwt.sign({}, config.jwtSecret, { subject: String(user._id), algorithm: 'HS256', expiresIn: '7d' })
