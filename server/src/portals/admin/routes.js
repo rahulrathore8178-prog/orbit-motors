@@ -1,6 +1,9 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { Booking, ACTIVE_STATUSES, BOOKING_STATUSES, STATUS_TRANSITIONS } from '../../shared/models/Booking.js'
+import { advanceStage, stagePatch } from '../../shared/services/stageServices.js'
+import { viewOne, viewsFor } from '../../shared/views/bookingView.js'
+import { CANCELLABLE_STAGES, STAGE_LIST } from '../../shared/stages.js'
 import { Service } from '../../shared/models/Service.js'
 import { CITIES } from '../../config/index.js'
 import { nowInZone } from '../../shared/utils/time.js'
@@ -19,31 +22,11 @@ router.use(requireAdmin)        // everything below needs an admin session
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 
-const bookingView = (b) => ({
-  code: b.code,
-  customerName: b.customerName,
-  phone: b.phone,
-  carLabel: b.carLabel,
-  serviceName: b.serviceName,
-  city: b.city,
-  date: b.date,
-  slotLabel: b.slotLabel,
-  address: b.address,
-  total: b.total,
-  status: b.status,
-  paymentMethod: b.paymentMethod,
-  paymentStatus: b.paymentStatus,
-  jobCode: b.jobCode ?? null,
-  servicemanName: b.servicemanName ?? null,
-  jobStatus: b.jobStatus ?? null,
-  createdAt: b.createdAt,
-  nextStatuses: STATUS_TRANSITIONS[b.status],
-})
-
 const serviceView = ({ _id, __v, createdAt, updatedAt, ...rest }) => rest
 
 const listQuery = z.object({
   status: z.enum(BOOKING_STATUSES).optional(),
+  stage: z.enum(STAGE_LIST).optional(),
   city: z.enum(CITIES).optional(),
   date: dateStr.optional(),
   q: z.string().trim().max(80).optional(),
@@ -70,9 +53,9 @@ router.get(
 router.get(
   '/bookings',
   asyncHandler(async (req, res) => {
-    const { status, city, date, q, page, limit } = listQuery.parse(req.query)
+    const { status, stage, city, date, q, page, limit } = listQuery.parse(req.query)
     await expireUnpaidBookings()
-    const filter = { ...(status && { status }), ...(city && { city }), ...(date && { date }) }
+    const filter = { ...(status && { status }), ...(stage && { stage }), ...(city && { city }), ...(date && { date }) }
     if (q) {
       const rx = new RegExp(escapeRegex(q), 'i')
       filter.$or = [{ code: rx }, { customerName: rx }, { phone: rx }]
@@ -81,39 +64,54 @@ router.get(
       Booking.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
       Booking.countDocuments(filter),
     ])
-    res.json({ items: items.map(bookingView), total, page, pages: Math.max(1, Math.ceil(total / limit)) })
+    res.json({ items: await viewsFor(items, 'admin'), total, page, pages: Math.max(1, Math.ceil(total / limit)) })
   }),
 )
 
+// Admin can confirm a pending booking or cancel one that hasn't started. It can NOT mark a service completed:
+// that happens only when the customer approves (or via force-complete below).
 router.patch(
   '/bookings/:code/status',
   asyncHandler(async (req, res) => {
-    const { status } = z.object({ status: z.enum(BOOKING_STATUSES) }).parse(req.body)
+    const { status } = z.object({ status: z.enum(['confirmed', 'cancelled']) }).parse(req.body)
     const allowedFrom = BOOKING_STATUSES.filter((s) => STATUS_TRANSITIONS[s].includes(status))
     if (status === 'cancelled') await assertJobNotStarted(req.params.code)
+    const update =
+      status === 'cancelled'
+        ? stagePatch({ to: 'cancelled', actor: { type: 'admin', name: req.admin.name }, note: 'Cancelled by admin' })
+        : { status }
     const updated = await Booking.findOneAndUpdate(
-      { code: req.params.code, status: { $in: allowedFrom } },
-      { status },
+      { code: req.params.code, status: { $in: allowedFrom }, ...(status === 'cancelled' && { stage: { $in: CANCELLABLE_STAGES } }) },
+      update,
       { returnDocument: 'after' },
     )
     if (updated) {
       let result = updated
-      if (status === 'completed') {
-        // Cash/UPI collected at the doorstep counts as paid once the job is done.
-        result = (await Booking.findOneAndUpdate(
-          { _id: updated._id, paymentMethod: 'on_service', paymentStatus: 'unpaid' },
-          { paymentStatus: 'paid' },
-          { returnDocument: 'after' },
-        )) ?? updated
-      }
       if (status === 'cancelled') {
         await cancelJob(updated.code)
         result = await refundBooking(updated)
       }
-      return res.json(bookingView(result))
+      return res.json(await viewOne(result, 'admin'))
     }
     if (!(await Booking.exists({ code: req.params.code }))) throw new HttpError(404, 'Booking not found')
     throw new HttpError(409, `This booking can't be changed to ${status}`)
+  }),
+)
+
+// Escape hatch for a customer who never answers. Needs a reason, which is saved in the stage history.
+router.post(
+  '/bookings/:code/force-complete',
+  asyncHandler(async (req, res) => {
+    const { reason } = z.object({ reason: z.string().trim().min(3, 'Give a reason').max(200) }).parse(req.body)
+    const { booking } = await advanceStage({
+      bookingCode: req.params.code,
+      to: 'completed',
+      from: ['awaiting_approval'],
+      actor: { type: 'admin', name: req.admin.name },
+      note: `Force-completed by admin: ${reason}`,
+      jobSet: { customerDecision: { decision: 'approved', note: 'Completed by Orbit support', decidedAt: new Date() } },
+    })
+    res.json(await viewOne(booking, 'admin'))
   }),
 )
 
@@ -134,13 +132,16 @@ router.post(
     }
 
     const { job, serviceman } = await assignJob(booking, servicemanId)
-    const updated = await Booking.findOneAndUpdate(
-      { _id: booking._id, status: { $in: ['pending', 'confirmed'] } },
-      { status: 'confirmed', jobCode: job.jobCode, servicemanName: serviceman.name, jobStatus: job.status },
-      { returnDocument: 'after' },
-    )
-    if (!updated) throw new HttpError(409, 'This booking was changed while assigning. Refresh and try again.')
-    res.json(bookingView(updated))
+    // Booked/assigned -> assigned. The job now shows in the rider's Assigned tab; nothing else is marked done.
+    const { booking: updated } = await advanceStage({
+      bookingCode: booking.code,
+      to: 'assigned',
+      from: ['booked', 'assigned'],
+      actor: { type: 'admin', name: req.admin.name },
+      note: `${serviceman.name} (${serviceman.staffId}) assigned`,
+      set: { jobCode: job.jobCode, servicemanName: serviceman.name },
+    })
+    res.json(await viewOne(updated, 'admin'))
   }),
 )
 
@@ -150,7 +151,7 @@ router.post(
     const booking = await Booking.findOne({ code: req.params.code })
     if (!booking) throw new HttpError(404, 'Booking not found')
     if (booking.paymentStatus !== 'refund_pending') throw new HttpError(409, 'No refund is pending for this booking')
-    res.json(bookingView(await refundBooking(booking)))
+    res.json(await viewOne(await refundBooking(booking), 'admin'))
   }),
 )
 
@@ -170,6 +171,8 @@ const serviceUpdate = z
     blurb: z.string().trim().max(120),
     popular: z.boolean(),
     active: z.boolean(),
+    includes: z.array(z.string().trim().min(1).max(100)).max(12),
+    riderInstructions: z.array(z.string().trim().min(1).max(160)).max(15),
   })
   .partial()
   .strict()

@@ -119,7 +119,7 @@ function Chip({ icon, children }) {
 }
 
 /* ───────────── Welcome + Rebook ───────────── */
-function Welcome({ user, bookings, today, lastService, upcoming, upcomingCount, completedCount, defaultCar, defaultAddress, onBook }) {
+function Welcome({ user, bookings, today, lastService, upcoming, approvalBookings, runningBookings, upcomingCount, completedCount, defaultCar, defaultAddress, onBook }) {
     const firstName = user.name.split(' ')[0]
     const loading = bookings === null
 
@@ -227,6 +227,26 @@ function Welcome({ user, bookings, today, lastService, upcoming, upcomingCount, 
 
                 {/* Side column: stacks on phones, 2-up on tablets, stacked again on desktop */}
                 <div className="grid min-w-0 gap-5 sm:gap-6 md:grid-cols-2 lg:grid-cols-1 [&>*:only-child]:col-span-full">
+                    {approvalBookings.map((booking) => (
+                        <div key={booking.code} className="glass-strong animate-fade-up rounded-3xl border border-teal-brand/25 p-5 [animation-delay:0.15s] sm:p-6">
+                            <span className="text-xs font-bold uppercase tracking-widest text-teal-brand">Your approval needed</span>
+                            <h3 className="mt-4 text-xl font-bold">{booking.serviceName}</h3>
+                            <p className="mt-2 text-sm text-ink/60">{booking.carLabel} · {dayLabel(booking.date, today)}</p>
+                            <Link to="/my-bookings" className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-teal-brand">
+                                Review the completed wash <Icon name="ArrowRight" className="h-4 w-4" />
+                            </Link>
+                        </div>
+                    ))}
+                    {runningBookings.map((booking) => (
+                        <div key={booking.code} className="glass-strong animate-fade-up rounded-3xl border border-indigo-400/25 p-5 sm:p-6">
+                            <span className="text-xs font-bold uppercase tracking-widest text-indigo-300">Service in progress</span>
+                            <h3 className="mt-4 text-xl font-bold">{booking.serviceName}</h3>
+                            <p className="mt-2 text-sm text-ink/60">{booking.carLabel} · {dayLabel(booking.date, today)}</p>
+                            <Link to="/my-bookings" className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-teal-brand">
+                                Track your service <Icon name="ArrowRight" className="h-4 w-4" />
+                            </Link>
+                        </div>
+                    ))}
                     {upcoming && (
                         <div className="glass-strong animate-fade-up rounded-3xl p-5 [animation-delay:0.2s] sm:p-6">
                             <div className="flex items-center justify-between gap-2">
@@ -775,14 +795,23 @@ export default function CustomerHome({ update }) {
     const { services: catalogServices, today } = useCatalog()
     const { user, renameCar } = useAuth()
     const [bookings, setBookings] = useState(null) // null = still loading
+    const [bookingsError, setBookingsError] = useState('')
     const [sheet, setSheet] = useState(null) // null = closed, object = prefill
 
     useEffect(() => {
         let off = false
         api
             .myBookings()
-            .then((list) => !off && setBookings(list))
-            .catch(() => !off && setBookings([])) // the home page still works without history
+            .then((list) => {
+                if (off) return
+                setBookings(list)
+                setBookingsError('')
+            })
+            .catch((e) => {
+                if (off) return
+                setBookings([])
+                setBookingsError(e.message)
+            })
         return () => {
             off = true
         }
@@ -797,8 +826,10 @@ export default function CustomerHome({ update }) {
 
     const list = bookings ?? []
     const completed = list.filter((b) => b.status === 'completed').sort((a, b) => b.date.localeCompare(a.date))
+    const approvalBookings = list.filter((b) => b.stage === 'awaiting_approval')
+    const runningBookings = list.filter((b) => b.stage === 'ongoing')
     const upcomingList = list
-        .filter((b) => (b.status === 'pending' || b.status === 'confirmed') && b.date >= today)
+        .filter((b) => ['booked', 'assigned'].includes(b.stage) && b.date >= today)
         .sort((a, b) => a.date.localeCompare(b.date))
 
     // Prefills the booking with the chosen (or default) car and address, then jumps to the booking section.
@@ -821,17 +852,28 @@ export default function CustomerHome({ update }) {
     // }
 
     const onBook = (patch = {}) => setSheet(patch)
-    const refreshBookings = () => api.myBookings().then(setBookings).catch(() => { })
+    const refreshBookings = () =>
+        api.myBookings().then((list) => {
+            setBookings(list)
+            setBookingsError('')
+        }).catch((e) => setBookingsError(e.message))
 
     return (
         <main className="pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-[calc(6rem_+_env(safe-area-inset-top))] sm:pt-[calc(7rem_+_env(safe-area-inset-top))] lg:pt-[calc(8rem_+_env(safe-area-inset-top))]">
             <div className="mx-auto max-w-[1480px] pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))] lg:px-10">
+                {bookingsError && (
+                    <p role="alert" className="mb-5 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+                        Could not load your bookings: {bookingsError}
+                    </p>
+                )}
                 <Welcome
                     user={{ ...user, cars, addresses }}
                     bookings={bookings}
                     today={today}
                     lastService={completed[0]}
                     upcoming={upcomingList[0]}
+                    approvalBookings={approvalBookings}
+                    runningBookings={runningBookings}
                     upcomingCount={upcomingList.length}
                     completedCount={completed.length}
                     defaultCar={defaultCar}

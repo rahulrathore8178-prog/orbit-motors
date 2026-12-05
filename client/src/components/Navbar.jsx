@@ -135,6 +135,9 @@ export default function Navbar({ city, setCity }) {
               <span className="absolute inset-x-0 -bottom-0.5 h-0.5 rounded-full bg-teal-brand shadow-[0_0_10px_rgba(250,204,21,0.9)]" />
             )}
           </Link>
+          <Link to="/rider/login" className="py-2 text-[0.95rem] font-medium text-ink/75 transition hover:text-teal-brand">
+            Partner login
+          </Link>
         </nav>
 
         <div className={`${bp.bar} items-center gap-3 xl:gap-4`}>
@@ -290,6 +293,9 @@ export default function Navbar({ city, setCity }) {
                 }`}
             >
               Become a partner
+            </Link>
+            <Link to="/rider/login" onClick={() => setOpen(false)} className="rounded-xl px-3 py-3 font-medium hover:bg-teal-brand/10">
+              Partner login
             </Link>
             {user ? (
               <>

@@ -19,12 +19,6 @@ export const registerBookingSync = () => {
     JOB_EVENTS.COMPLETED,
     guarded(async ({ bookingCode }) => {
       await Booking.updateOne({ code: bookingCode }, { jobStatus: 'awaitingApproval' });
-      await Booking.updateOne({ code: bookingCode, status: 'confirmed' }, { status: 'completed' });
-      // Same rule as the admin "Complete" action: doorstep payment counts as collected once the job is done.
-      await Booking.updateOne(
-        { code: bookingCode, status: 'completed', paymentMethod: 'on_service', paymentStatus: 'unpaid' },
-        { paymentStatus: 'paid' }
-      );
     })
   );
 };

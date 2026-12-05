@@ -136,6 +136,7 @@ function Site({ catalog }) {
           {/* Admin only */}
           <Route path="/admin" element={<Admin />} />
           <Route path="/become-a-service-partner" element={<BecomePartner />} />
+          <Route path="/partner/login" element={<Navigate to="/rider/login" replace />} />
           <Route path="*" element={<Message title="Page not found" />} />
         </Routes>
         <Footer />
@@ -166,15 +167,14 @@ function CustomerApp() {
 
 export default function App() {
   const { pathname } = useLocation()
-  const { user, ready } = useAuth()
+  const { ready } = useAuth()
+
+  // The rider app has its own login (RiderAuthProvider, tokens in localStorage), so it must not wait on the customer session.
+  const isRiderPath = pathname === '/rider' || pathname.startsWith('/rider/')
+  if (isRiderPath) return <RiderApp />
 
   // Wait for api.me() so we don't flash the landing page for a logged-in user
   if (!ready) return <Message title="Loading…" />
-
-  const isRiderPath = pathname === '/rider' || pathname.startsWith('/rider/')
-  if (isRiderPath) {
-    return user?.role === 'rider' ? <RiderApp /> : <Navigate to="/" replace />
-  }
 
   return <CustomerApp />
 }

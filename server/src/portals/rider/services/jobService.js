@@ -4,8 +4,13 @@ import { JOB_EVENTS, jobEvents } from '../events/jobEvents.js';
 import { Job } from '../../../shared/models/Job.js';
 import { toPoint } from '../../../shared/models/pointSchema.js';
 import { Serviceman } from '../../../shared/models/Serviceman.js';
+import { HttpError } from '../../../shared/utils/http.js';
+import { advanceJob } from '../../../shared/services/stageServices.js';
 import { ApiError } from '../utils/ApiError.js';
 import { storage } from './storage/index.js';
+
+// Shared services throw HttpError; the rider app's error handler only understands ApiError.
+const asApiError = (err) => (err instanceof HttpError ? new ApiError(err.status, err.message) : err);
 
 const EXTENSIONS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
@@ -63,11 +68,10 @@ export const uploadPhoto = async (serviceman, jobId, { phase, side, file, latitu
   return serializeJob(job);
 };
 
+// Starting is the rider's confirmation that the work begins, and it is only accepted once all 4 "before" photos exist.
 export const startJob = async (serviceman, jobId) => {
   const job = await findOwnedJob(jobId, serviceman._id);
-  if (![JOB_STATUS.ASSIGNED, JOB_STATUS.REWORK].includes(job.status)) {
-    throw new ApiError(409, `Job cannot be started from "${job.status}"`);
-  }
+  if (job.status !== JOB_STATUS.ASSIGNED) throw new ApiError(409, `Job cannot be started from "${job.status}"`);
   const missing = job.missingSides(PHOTO_PHASE.BEFORE);
   if (missing.length) throw new ApiError(422, 'Upload all 4 "before" photos first', { missing });
 
@@ -78,13 +82,24 @@ export const startJob = async (serviceman, jobId) => {
   );
   if (!claimed) throw new ApiError(409, 'You must be active and have no other job running to start this job');
 
-  job.status = JOB_STATUS.IN_PROGRESS;
-  job.startedAt = job.startedAt || new Date();
-  await job.save();
+  let updated;
+  try {
+    updated = await advanceJob(job, {
+      to: 'ongoing',
+      from: ['assigned'],
+      actor: { type: 'rider', name: serviceman.name },
+      note: 'Before photos uploaded, job started',
+      jobSet: { startedAt: job.startedAt || new Date() },
+    });
+  } catch (err) {
+    await Serviceman.updateOne({ _id: serviceman._id, currentJob: job._id }, { $set: { currentJob: null } }); // release the claim
+    throw asApiError(err);
+  }
   jobEvents.emit(JOB_EVENTS.STARTED, { jobCode: job.jobCode, bookingCode: job.bookingCode });
-  return serializeJob(job);
+  return serializeJob(updated);
 };
 
+// "Job done": needs all 4 "after" photos. The customer then approves (or asks for rework); only approval completes it.
 export const completeJob = async (serviceman, jobId, { note }) => {
   const job = await findOwnedJob(jobId, serviceman._id);
   if (![JOB_STATUS.IN_PROGRESS, JOB_STATUS.REWORK].includes(job.status)) {
@@ -93,10 +108,18 @@ export const completeJob = async (serviceman, jobId, { note }) => {
   const missing = job.missingSides(PHOTO_PHASE.AFTER);
   if (missing.length) throw new ApiError(422, 'Upload all 4 "after" photos first', { missing });
 
-  job.status = JOB_STATUS.AWAITING_APPROVAL;
-  job.completedAt = new Date();
-  if (note) job.servicemanNote = note;
-  await job.save();
+  let updated;
+  try {
+    updated = await advanceJob(job, {
+      to: 'awaiting_approval',
+      from: ['ongoing'],
+      actor: { type: 'rider', name: serviceman.name },
+      note: note ? `After photos uploaded. Rider note: ${note}` : 'After photos uploaded, job done',
+      jobSet: { completedAt: new Date(), ...(note && { servicemanNote: note }) },
+    });
+  } catch (err) {
+    throw asApiError(err);
+  }
 
   // Serviceman is free again while the customer reviews.
   await Serviceman.updateOne({ _id: serviceman._id, currentJob: job._id }, { $set: { currentJob: null } });
@@ -111,5 +134,5 @@ export const completeJob = async (serviceman, jobId, { note }) => {
     beforePhotos: job.currentPhotos(PHOTO_PHASE.BEFORE).map((p) => ({ side: p.side, url: p.url })),
     afterPhotos: job.currentPhotos(PHOTO_PHASE.AFTER).map((p) => ({ side: p.side, url: p.url })),
   });
-  return serializeJob(job);
+  return serializeJob(updated);
 };

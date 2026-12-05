@@ -47,7 +47,8 @@ const servicemanSchema = new Schema(
     roleCode: { type: String, enum: Object.keys(STAFF_ROLES), default: 'SM', immutable: true },
 
     name: { type: String, required: true, trim: true, maxlength: 80 }, // what customers see
-    username: { type: String, required: true, trim: true, minlength: 3, maxlength: 30 }, // NOT unique on purpose
+    city: { type: String, trim: true },
+    experienceYears: { type: Number, min: 0, max: 60 },
 
     phone: { type: String, required: true, unique: true }, // +91XXXXXXXXXX
     phoneVerifiedAt: Date,
@@ -93,7 +94,7 @@ servicemanSchema.virtual('displayStatus').get(function displayStatus() {
   return this.currentJob ? 'active-onJob' : 'active-offJob';
 });
 
-// Customers get name only - never staffId, username or phone.
+// Customers get name only - never staffId or phone.
 servicemanSchema.methods.toPublicProfile = function toPublicProfile() {
   return { id: this._id, name: this.name };
 };

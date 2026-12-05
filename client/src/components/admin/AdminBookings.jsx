@@ -3,18 +3,11 @@ import { STATUS_STYLE, inr } from '../ui'
 import { api } from '../../api'
 import { useCatalog } from '../../catalog'
 import { dayLabel } from '../../dates'
+import ServiceDetails from '../ServiceDetails'
+import { STAGE_FLOW, STAGE_LABEL, STAGE_STYLE } from '../../stages'
 
 const STATUSES = ['pending', 'confirmed', 'completed', 'cancelled']
-const ACTION_LABEL = { confirmed: 'Confirm', completed: 'Complete', cancelled: 'Cancel' }
-const JOB_LABEL = {
-  assigned: 'Assigned',
-  inProgress: 'In progress',
-  awaitingApproval: 'Done, awaiting approval',
-  approved: 'Approved',
-  rejected: 'Rejected',
-  rework: 'Rework requested',
-  cancelled: 'Cancelled',
-}
+const ACTION_LABEL = { confirmed: 'Confirm', cancelled: 'Cancel' }
 const PAYMENT_LABEL = { paid: 'Paid', refunded: 'Refunded', refund_pending: 'Refund failed' }
 const paymentText = (b) => PAYMENT_LABEL[b.paymentStatus] ?? (b.paymentMethod === 'online' ? 'Awaiting payment' : 'Pay on service')
 const selectCls = 'min-w-0 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm outline-none focus:border-teal-brand/60'
@@ -32,13 +25,14 @@ function Cell({ label, children }) {
 
 export default function AdminBookings({ onChange }) {
   const { cities, today } = useCatalog()
-  const [filters, setFilters] = useState({ status: '', city: '', date: '', q: '' })
+  const [filters, setFilters] = useState({ status: '', stage: '', city: '', date: '', q: '' })
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [busyCode, setBusyCode] = useState('')
   const [riders, setRiders] = useState([])
+  const [openCode, setOpenCode] = useState('')
 
   useEffect(() => {
     api.admin.servicemen().then(setRiders).catch(() => setRiders([]))
@@ -74,6 +68,12 @@ export default function AdminBookings({ onChange }) {
     await run(b.code, () => api.admin.setStatus(b.code, status))
   }
 
+  // Only for a customer who never answers; the reason is saved in the service timeline.
+  const forceComplete = (b) => {
+    const reason = window.prompt(`Complete ${b.code} without the customer's approval? Enter a reason:`)
+    if (reason?.trim()) run(b.code, () => api.admin.forceComplete(b.code, reason.trim()))
+  }
+
   const retryRefund = (b) => run(b.code, () => api.admin.retryRefund(b.code))
   const assignRider = (b, servicemanId) => servicemanId && run(b.code, () => api.admin.assignRider(b.code, servicemanId))
 
@@ -105,6 +105,10 @@ export default function AdminBookings({ onChange }) {
           <option value="">All statuses</option>
           {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
+        <select value={filters.stage} onChange={setFilter('stage')} className={`${selectCls} flex-[1_1_8rem]`} aria-label="Stage">
+          <option value="">All stages</option>
+          {[...STAGE_FLOW, ['cancelled', 'Cancelled']].map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
         <select value={filters.city} onChange={setFilter('city')} className={`${selectCls} flex-[1_1_8rem]`} aria-label="City">
           <option value="">All cities</option>
           {cities.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -121,12 +125,12 @@ export default function AdminBookings({ onChange }) {
         </div>
         {data?.items.map((b) => {
           const busy = busyCode === b.code
-          const assignable = ['pending', 'confirmed'].includes(b.status) && (!b.jobStatus || b.jobStatus === 'assigned')
+          const assignable = b.canAssign
           return (
             <article key={b.code} className={`${ROW_COLS} grid gap-y-4 border-t border-white/10 p-5 text-sm first-of-type:border-t-0 md:grid-cols-2 xl:items-start`}>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 md:col-span-2 xl:col-span-1 xl:block">
                 <p className="font-mono font-bold tracking-wider">{b.code}</p>
-                <span className={`inline-block rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide xl:mt-2 ${STATUS_STYLE[b.status]}`}>{b.status}</span>
+                <span className={`inline-block rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide xl:mt-2 ${STAGE_STYLE[b.stage] ?? STATUS_STYLE[b.status]}`}>{STAGE_LABEL[b.stage] ?? b.status}</span>
               </div>
               <Cell label="Customer">
                 <p className="font-semibold">{b.customerName}</p>
@@ -146,7 +150,7 @@ export default function AdminBookings({ onChange }) {
               </Cell>
               <Cell label="Rider">
                 {b.servicemanName && <p className="font-semibold">{b.servicemanName}</p>}
-                {b.jobStatus && <p className="text-xs text-ink/60">{JOB_LABEL[b.jobStatus] ?? b.jobStatus}</p>}
+                {b.servicemanName && <p className="text-xs text-ink/60">{STAGE_LABEL[b.stage]}</p>}
                 {assignable && (
                   <select
                     value=""
@@ -164,6 +168,14 @@ export default function AdminBookings({ onChange }) {
                 {!b.servicemanName && !assignable && <span className="text-ink/40">—</span>}
               </Cell>
               <div className="flex flex-wrap gap-2 md:col-span-2 xl:col-span-1 xl:justify-end">
+                <button onClick={() => setOpenCode(openCode === b.code ? '' : b.code)} className={`${ACTION_BASE} border border-white/15 hover:bg-white/10`}>
+                  {openCode === b.code ? 'Hide details' : 'Details'}
+                </button>
+                {b.canForceComplete && (
+                  <button disabled={busy} onClick={() => forceComplete(b)} className={`${ACTION_BASE} bg-violet-400/20 text-violet-200 hover:bg-violet-400/30`}>
+                    Force complete
+                  </button>
+                )}
                 {b.paymentStatus === 'refund_pending' && (
                   <button disabled={busy} onClick={() => retryRefund(b)} className={`${ACTION_BASE} bg-red-500/20 text-red-300 hover:bg-red-500/30`}>
                     Retry refund
@@ -180,6 +192,11 @@ export default function AdminBookings({ onChange }) {
                   </button>
                 ))}
               </div>
+              {openCode === b.code && (
+                <div className="md:col-span-2 xl:col-span-7">
+                  <ServiceDetails b={b} audience="admin" />
+                </div>
+              )}
             </article>
           )
         })}

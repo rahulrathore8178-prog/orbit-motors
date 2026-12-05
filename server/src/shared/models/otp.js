@@ -1,17 +1,30 @@
 import mongoose from 'mongoose'
 
-// One document per phone. It holds the current code (hashed) plus the send/attempt counters used for rate limiting.
 const otpSchema = new mongoose.Schema({
-    phone: { type: String, required: true, unique: true },
-    codeHash: { type: String, required: true },
-    attempts: { type: Number, default: 0 },
-    sendCount: { type: Number, default: 1 },
-    windowStart: { type: Date, default: Date.now },
-    sentAt: { type: Date, default: Date.now },
-    expiresAt: { type: Date, required: true },
-    purgeAt: { type: Date, required: true }, // MongoDB removes the document automatically after this
+    phone: {
+        type: String, required: true
+    },
+    purpose: {
+        type: String,
+        enum: ['login', 'register', 'reset_password'],
+        required: true
+    },
+    codeHash: {
+        type: String,
+        required: true
+    },
+    attempts: {
+        type: Number,
+        default: 0
+    },
+    lastSentAt: { type: Date, default: Date.now },
+    expiresAt: {
+        type: Date,
+        required: true
+    }
 })
+otpSchema.index({ phone: 1, purpose: 1 }, { unique: true });
+otpSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 }); // Mongo auto-deletes expired OTPs
 
-otpSchema.index({ purgeAt: 1 }, { expireAfterSeconds: 0 })
-
-export const Otp = mongoose.model('otp', otpSchema)
+// Own collection: the customer flow uses the 'otps' collection with a different shape and indexes.
+export default mongoose.model('PartnerOtp', otpSchema, 'partner_otps')

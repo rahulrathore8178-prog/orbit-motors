@@ -3,7 +3,7 @@ import { connectDb } from './db.js'
 import { seedIfEmpty } from './shared/catalog.js'
 import { config } from './config/index.js'
 import { registerNotificationListeners } from './portals/rider/services/notificationService.js'
-import { registerBookingSync } from './portals/rider/services/bookingSyncService.js'
+import { backfillStages } from './shared/services/stageServices.js'
 import { runLeaveSweep } from './portals/rider/services/leaveService.js'
 
 try {
@@ -15,9 +15,9 @@ try {
 }
 
 await seedIfEmpty()
+await backfillStages() // bookings made before service stages existed
 
 registerNotificationListeners()
-registerBookingSync()
 // Every minute: start leaves whose time has come, finish leaves that ended.
 setInterval(() => runLeaveSweep().catch((err) => console.error('Leave sweep failed', err)), 60_000).unref()
 

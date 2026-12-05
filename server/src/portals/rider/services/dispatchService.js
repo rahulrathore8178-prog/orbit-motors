@@ -53,6 +53,10 @@ export async function assignJob(booking, servicemanId) {
       customer: { name: booking.customerName, phone: booking.phone },
       vehicle: { model: booking.carLabel },
       serviceName: booking.serviceName,
+      serviceSnapshot: {
+        includes: [...(booking.serviceSnapshot?.includes ?? [])],
+        riderInstructions: [...(booking.serviceSnapshot?.riderInstructions ?? [])],
+      },
       scheduledAt: scheduledAt(booking),
       serviceLocation: { address: `${booking.address}, ${booking.city}` },
     });

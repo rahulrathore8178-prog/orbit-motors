@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { STAGE_LIST } from '../stages.js'
 
 export const ACTIVE_STATUSES = ['pending', 'confirmed', 'completed']
 export const BOOKING_STATUSES = [...ACTIVE_STATUSES, 'cancelled']
@@ -7,10 +8,22 @@ export const PAYMENT_STATUSES = ['unpaid', 'paid', 'refunded', 'refund_pending']
 
 export const STATUS_TRANSITIONS = {
   pending: ['confirmed', 'cancelled'],
-  confirmed: ['completed', 'cancelled'],
+  confirmed: ['cancelled'], // 'completed' is reached only through the customer's approval (see stages.js)
   completed: [],
   cancelled: [],
 }
+
+// One line per stage change: this is the service's saved timeline, shown in every portal.
+const stageEntrySchema = new mongoose.Schema(
+  {
+    stage: { type: String, enum: STAGE_LIST, required: true },
+    at: { type: Date, default: Date.now },
+    by: { type: String, enum: ['customer', 'admin', 'rider', 'system'], default: 'system' },
+    byName: String,
+    note: { type: String, maxlength: 400 },
+  },
+  { _id: false },
+)
 
 const bookingSchema = new mongoose.Schema(
   {
@@ -39,7 +52,18 @@ const bookingSchema = new mongoose.Schema(
     razorpayRefundId: String,
     jobCode: String,
     servicemanName: String,
-    jobStatus: String,
+    jobStatus: String, // legacy mirror, no longer written; read `stage` instead
+
+    // The single source of truth for where the service is. Changed only through stageService.advanceStage().
+    stage: { type: String, enum: STAGE_LIST, default: 'booked', index: true },
+    stageHistory: { type: [stageEntrySchema], default: [] },
+    reworkCount: { type: Number, default: 0 },
+
+    // What was promised, frozen at booking time so later edits to the service don't change it.
+    serviceSnapshot: {
+      includes: { type: [String], default: [] }, // promised to the customer (shown in every portal)
+      riderInstructions: { type: [String], default: [] }, // the rider's working checklist (rider + admin)
+    },
   },
   { timestamps: true },
 )

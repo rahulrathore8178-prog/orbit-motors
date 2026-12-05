@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon, PrimaryButton, GhostButton } from '../ui'
 import { useCatalog } from '../../catalog'
-import { api } from '../../api'
+import { riderApi, storeTokens } from './riderApi'
+import { isMobile, logError, sixDigits, tenDigits, toPhone, useCountdown } from './otp'
 
 const EXPERIENCE = [
     { value: 0, label: 'Fresher (no experience)' },
@@ -20,8 +21,8 @@ const BENEFITS = [
 
 const initial = {
     name: '',
-    username: '',
     phone: '',
+    code: '',
     password: '',
     confirm: '',
     city: '',
@@ -33,17 +34,14 @@ const initial = {
 
 const digits = (v) => v.replace(/\D/g, '').slice(0, 10)
 
+// Validates the details step only. The phone is verified separately by OTP.
 function validate(f) {
     const e = {}
     if (!f.name.trim()) e.name = 'Enter your full name'
     else if (f.name.trim().length > 80) e.name = 'Max 80 characters'
 
-    if (f.username.trim().length < 3) e.username = 'At least 3 characters'
-    else if (f.username.trim().length > 30) e.username = 'Max 30 characters'
-
-    if (!/^[6-9]\d{9}$/.test(f.phone)) e.phone = 'Enter a valid 10-digit mobile number'
-
     if (f.password.length < 8) e.password = 'At least 8 characters'
+    else if (!/[A-Za-z]/.test(f.password) || !/\d/.test(f.password)) e.password = 'Use letters and numbers'
     if (f.confirm !== f.password) e.confirm = 'Passwords do not match'
 
     if (!f.city) e.city = 'Select your city'
@@ -55,7 +53,7 @@ function validate(f) {
         if (!f.ecName.trim()) e.ecName = 'Enter contact name'
         if (!/^[6-9]\d{9}$/.test(f.ecPhone)) e.ecPhone = 'Enter a valid 10-digit number'
     }
-    if (f.ecPhone && f.ecPhone === f.phone) e.ecPhone = 'Use a different number from your own'
+    if (f.ecPhone && f.ecPhone === tenDigits(f.phone)) e.ecPhone = 'Use a different number from your own'
     return e
 }
 
@@ -81,13 +79,33 @@ function Field({ label, icon, error, hint, children }) {
 
 const inputCls = 'w-full bg-transparent text-[0.95rem] font-medium outline-none placeholder:text-ink/40'
 
+function PasswordField({ value, onChange, ...props }) {
+    const [show, setShow] = useState(false)
+    return (
+        <>
+            <input type={show ? 'text' : 'password'} value={value} onChange={onChange} className={inputCls} {...props} />
+            <button
+                type="button"
+                onClick={() => setShow((v) => !v)}
+                className="shrink-0 text-xs font-semibold text-ink/60 hover:text-ink"
+            >
+                {show ? 'Hide' : 'Show'}
+            </button>
+        </>
+    )
+}
+
 export default function BecomePartner() {
     const { cities } = useCatalog()
+    const [step, setStep] = useState('phone') // 'phone' -> 'otp' -> 'details' -> done
     const [f, setF] = useState(initial)
     const [errors, setErrors] = useState({})
-    const [submitting, setSubmitting] = useState(false)
+    const [busy, setBusy] = useState(false)
     const [serverError, setServerError] = useState('')
-    const [done, setDone] = useState(false)
+    const [notice, setNotice] = useState('')
+    const [verificationToken, setVerificationToken] = useState('')
+    const [omId, setOmId] = useState('')
+    const [cooldown, startCooldown] = useCountdown()
 
     const set = (key, transform) => (e) => {
         const value = transform ? transform(e.target.value) : e.target.value
@@ -95,40 +113,96 @@ export default function BecomePartner() {
         if (errors[key]) setErrors((p) => ({ ...p, [key]: undefined }))
     }
 
-    const submit = async (e) => {
-        e.preventDefault()
-        if (submitting) return
+    const sendOtp = async () => {
+        if (!isMobile(f.phone)) return setErrors({ phone: 'Enter a valid 10-digit mobile number' })
+        setErrors({})
+        setBusy(true)
+        setServerError('')
+        try {
+            const info = await riderApi.requestOtp(toPhone(f.phone), 'register')
+            setStep('otp')
+            startCooldown(info.resendAfterSeconds ?? 30)
+            setNotice(`OTP sent to +91 ${tenDigits(f.phone)}.`)
+        } catch (err) {
+            logError('send registration otp failed', err)
+            setServerError(err?.message || 'Could not send OTP. Please try again.')
+        } finally {
+            setBusy(false)
+        }
+    }
+
+    const verifyOtp = async () => {
+        if (f.code.length !== 6) return setErrors({ code: 'Enter the 6-digit OTP' })
+        setErrors({})
+        setBusy(true)
+        setServerError('')
+        try {
+            const data = await riderApi.verifyRegistrationOtp(toPhone(f.phone), f.code)
+            setVerificationToken(data.verificationToken)
+            setNotice('')
+            setStep('details')
+        } catch (err) {
+            logError('verify registration otp failed', err)
+            setServerError(err?.message || 'Could not verify OTP. Please try again.')
+        } finally {
+            setBusy(false)
+        }
+    }
+
+    const register = async () => {
         const errs = validate(f)
         setErrors(errs)
         if (Object.keys(errs).length) return
 
-        setSubmitting(true)
+        setBusy(true)
         setServerError('')
         try {
             const hasEc = f.ecName.trim() || f.ecPhone
-            await api.applyServicePartner({
+            const session = await riderApi.register({
+                verificationToken,
                 name: f.name.trim(),
-                username: f.username.trim(),
-                phone: `+91${f.phone}`,
-                phoneVerified: false, // TODO: set via OTP step once phone verification is decided
                 password: f.password,
                 city: f.city,
                 experienceYears: Number(f.experience),
                 ...(hasEc && {
                     emergencyContact: {
                         name: f.ecName.trim(),
-                        phone: `+91${f.ecPhone}`,
+                        phone: toPhone(f.ecPhone),
                         relation: f.ecRelation.trim(),
                     },
                 }),
             })
-            setDone(true)
+            storeTokens(session.tokens) // the partner is signed in; the dashboard picks this up
+            setOmId(session.serviceman.staffId)
+            setStep('done')
         } catch (err) {
+            logError('registration failed', err)
+            if (err?.status === 401) {
+                // The 15 minute phone verification ran out; verify again.
+                setStep('phone')
+                setF((p) => ({ ...p, code: '' }))
+            }
             setServerError(err?.message || 'Something went wrong. Please try again.')
         } finally {
-            setSubmitting(false)
+            setBusy(false)
         }
     }
+
+    const submit = (e) => {
+        e.preventDefault()
+        if (busy) return
+        if (step === 'phone') return sendOtp()
+        if (step === 'otp') return verifyOtp()
+        return register()
+    }
+
+    const submitLabel = busy
+        ? 'Please wait…'
+        : step === 'phone'
+            ? 'Send OTP'
+            : step === 'otp'
+                ? 'Verify OTP'
+                : 'Create my account'
 
     return (
         <main>
@@ -161,7 +235,7 @@ export default function BecomePartner() {
                             </span>
                         </h1>
                         <p className="mt-7 max-w-md text-lg leading-relaxed text-ink/70">
-                            Wash cars at customers' doorsteps on your own schedule. Apply in two minutes and our team will get in touch.
+                            Wash cars at customers' doorsteps on your own schedule. Register in two minutes with just your mobile number.
                         </p>
 
                         <div className="mt-10 space-y-4">
@@ -181,63 +255,108 @@ export default function BecomePartner() {
 
                     {/* Form / success */}
                     <div className="animate-fade-up [animation-delay:0.15s] lg:justify-self-end lg:w-full lg:max-w-[560px]">
-                        {done ? (
+                        {step === 'done' ? (
                             <div className="glass-strong rounded-3xl p-8 text-center">
                                 <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-teal-brand/15">
                                     <Icon name="Check" className="h-8 w-8 text-teal-brand" />
                                 </span>
-                                <h2 className="mt-5 text-2xl font-extrabold">Application received</h2>
-                                <p className="mt-3 text-ink/65">
-                                    Thanks, {f.name.trim().split(' ')[0]}! Our team will review your details and contact you on +91 {f.phone}.
-                                </p>
-                                <Link to="/" className="mt-7 inline-block">
-                                    <GhostButton>Back to home</GhostButton>
-                                </Link>
+                                <h2 className="mt-5 text-2xl font-extrabold">You're in, {f.name.trim().split(' ')[0]}!</h2>
+                                <p className="mt-3 text-ink/65">Save your OM ID. You can log in with it and your password, or with a phone OTP.</p>
+                                <div className="mt-5 rounded-2xl border border-teal-brand/30 bg-teal-brand/10 px-4 py-3">
+                                    <p className="text-xs uppercase tracking-wide text-ink/50">Your OM ID</p>
+                                    <p className="mt-1 font-mono text-2xl font-extrabold tracking-wider text-teal-brand">{omId}</p>
+                                </div>
+                                <div className="mt-7 flex flex-col items-center gap-3">
+                                    <PrimaryButton type="button" onClick={() => window.location.assign('/rider')}>
+                                        Go to my dashboard <Icon name="ArrowRight" className="h-5 w-5" />
+                                    </PrimaryButton>
+                                    <Link to="/">
+                                        <GhostButton>Back to home</GhostButton>
+                                    </Link>
+                                </div>
                             </div>
                         ) : (
                             <form onSubmit={submit} noValidate className="glass-strong rounded-3xl p-6 sm:p-7">
-                                <h2 className="text-xl font-bold">Partner application</h2>
-                                <p className="mt-1 text-sm text-ink/55">Fields marked with an account setup are used to sign in later.</p>
+                                <h2 className="text-xl font-bold">Partner registration</h2>
+                                <p className="mt-1 text-sm text-ink/55">
+                                    {step === 'details' ? 'Number verified. Finish setting up your account.' : 'First, verify your mobile number.'}
+                                </p>
 
                                 <div className="mt-6 space-y-4">
-                                    <Field label="Full name" icon="User" error={errors.name} hint="This is the name customers will see.">
-                                        <input
-                                            value={f.name}
-                                            onChange={set('name')}
-                                            maxLength={80}
-                                            placeholder="e.g. Rahul Sharma"
-                                            autoComplete="name"
-                                            className={inputCls}
-                                        />
-                                    </Field>
+                                    {step !== 'details' && (
+                                        <Field
+                                            label="Mobile number"
+                                            error={errors.phone}
+                                            hint="The OTP is printed in the server console for now."
+                                        >
+                                            <span className="text-[0.95rem] font-semibold text-ink/70">+91</span>
+                                            <span className="h-5 w-px bg-white/15" />
+                                            <input
+                                                value={f.phone}
+                                                onChange={set('phone', digits)}
+                                                disabled={step === 'otp'}
+                                                inputMode="numeric"
+                                                placeholder="10-digit number"
+                                                autoComplete="tel-national"
+                                                className={`${inputCls} disabled:opacity-60`}
+                                            />
+                                        </Field>
+                                    )}
 
-                                    <Field label="Username" icon="User" error={errors.username}>
-                                        <input
-                                            value={f.username}
-                                            onChange={set('username')}
-                                            maxLength={30}
-                                            placeholder="Choose a username"
-                                            autoComplete="username"
-                                            className={inputCls}
-                                        />
-                                    </Field>
+                                    {step === 'otp' && (
+                                        <>
+                                            <Field label="6-digit OTP" icon="ShieldCheck" error={errors.code}>
+                                                <input
+                                                    value={f.code}
+                                                    onChange={set('code', sixDigits)}
+                                                    inputMode="numeric"
+                                                    autoComplete="one-time-code"
+                                                    placeholder="Enter OTP"
+                                                    autoFocus
+                                                    className={`${inputCls} font-mono tracking-[0.4em]`}
+                                                />
+                                            </Field>
+                                            <div className="flex items-center justify-between px-1 text-sm">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setStep('phone')
+                                                        setNotice('')
+                                                        setServerError('')
+                                                        setF((p) => ({ ...p, code: '' }))
+                                                    }}
+                                                    className="text-ink/60 hover:text-ink"
+                                                >
+                                                    Change number
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={sendOtp}
+                                                    disabled={cooldown > 0 || busy}
+                                                    className="font-semibold text-teal-brand disabled:text-ink/40"
+                                                >
+                                                    {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend OTP'}
+                                                </button>
+                                            </div>
+                                        </>
+                                    )}
 
-                                    <Field
-                                        label="Mobile number"
-                                        error={errors.phone}
-                                        hint="We'll verify this number after you apply."
-                                    >
-                                        <span className="text-[0.95rem] font-semibold text-ink/70">+91</span>
-                                        <span className="h-5 w-px bg-white/15" />
-                                        <input
-                                            value={f.phone}
-                                            onChange={set('phone', digits)}
-                                            inputMode="numeric"
-                                            placeholder="10-digit number"
-                                            autoComplete="tel-national"
-                                            className={inputCls}
-                                        />
-                                    </Field>
+                                    {step === 'details' && (
+                                        <>
+                                            <p className="flex items-center gap-2 rounded-xl border border-teal-brand/30 bg-teal-brand/10 px-4 py-3 text-sm font-semibold text-teal-brand">
+                                                <Icon name="Check" className="h-4 w-4" /> +91 {tenDigits(f.phone)} verified
+                                            </p>
+
+                                            <Field label="Full name" icon="User" error={errors.name} hint="This is the name customers will see.">
+                                                <input
+                                                    value={f.name}
+                                                    onChange={set('name')}
+                                                    maxLength={80}
+                                                    placeholder="e.g. Rahul Sharma"
+                                                    autoComplete="name"
+                                                    className={inputCls}
+                                                />
+                                            </Field>
 
                                     <div className="grid gap-4 sm:grid-cols-2">
                                         <Field label="City" icon="MapPin" error={errors.city}>
@@ -267,61 +386,63 @@ export default function BecomePartner() {
                                         </Field>
                                     </div>
 
-                                    <div className="grid gap-4 sm:grid-cols-2">
-                                        <Field label="Password" icon="ShieldCheck" error={errors.password}>
-                                            <input
-                                                type="password"
-                                                value={f.password}
-                                                onChange={set('password')}
-                                                placeholder="Min 8 characters"
-                                                autoComplete="new-password"
-                                                className={inputCls}
-                                            />
-                                        </Field>
-                                        <Field label="Confirm password" icon="ShieldCheck" error={errors.confirm}>
-                                            <input
-                                                type="password"
-                                                value={f.confirm}
-                                                onChange={set('confirm')}
-                                                placeholder="Repeat password"
-                                                autoComplete="new-password"
-                                                className={inputCls}
-                                            />
-                                        </Field>
-                                    </div>
-
-                                    <div className="border-t border-white/10 pt-5">
-                                        <h3 className="text-sm font-bold">
-                                            Emergency contact <span className="font-medium text-ink/45">(optional)</span>
-                                        </h3>
-                                        <div className="mt-4 space-y-4">
-                                            <Field label="Contact name" icon="User" error={errors.ecName}>
-                                                <input value={f.ecName} onChange={set('ecName')} placeholder="Name" className={inputCls} />
+                                            <Field label="Password" icon="ShieldCheck" error={errors.password} hint="At least 8 characters with a letter and a number.">
+                                                <PasswordField
+                                                    value={f.password}
+                                                    onChange={set('password')}
+                                                    placeholder="Create a password"
+                                                    autoComplete="new-password"
+                                                />
                                             </Field>
-                                            <div className="grid gap-4 sm:grid-cols-2">
-                                                <Field label="Contact number" error={errors.ecPhone}>
-                                                    <span className="text-[0.95rem] font-semibold text-ink/70">+91</span>
-                                                    <span className="h-5 w-px bg-white/15" />
-                                                    <input
-                                                        value={f.ecPhone}
-                                                        onChange={set('ecPhone', digits)}
-                                                        inputMode="numeric"
-                                                        placeholder="10-digit number"
-                                                        className={inputCls}
-                                                    />
+                                            <Field label="Confirm password" icon="ShieldCheck" error={errors.confirm}>
+                                                <PasswordField
+                                                    value={f.confirm}
+                                                    onChange={set('confirm')}
+                                                    placeholder="Repeat password"
+                                                    autoComplete="new-password"
+                                                />
+                                            </Field>
+
+                                        <div className="border-t border-white/10 pt-5">
+                                            <h3 className="text-sm font-bold">
+                                                Emergency contact <span className="font-medium text-ink/45">(optional)</span>
+                                            </h3>
+                                            <div className="mt-4 space-y-4">
+                                                <Field label="Contact name" icon="User" error={errors.ecName}>
+                                                    <input value={f.ecName} onChange={set('ecName')} placeholder="Name" className={inputCls} />
                                                 </Field>
-                                                <Field label="Relation">
-                                                    <input
-                                                        value={f.ecRelation}
-                                                        onChange={set('ecRelation')}
-                                                        placeholder="e.g. Brother"
-                                                        className={inputCls}
-                                                    />
-                                                </Field>
+                                                <div className="grid gap-4 sm:grid-cols-2">
+                                                    <Field label="Contact number" error={errors.ecPhone}>
+                                                        <span className="text-[0.95rem] font-semibold text-ink/70">+91</span>
+                                                        <span className="h-5 w-px bg-white/15" />
+                                                        <input
+                                                            value={f.ecPhone}
+                                                            onChange={set('ecPhone', digits)}
+                                                            inputMode="numeric"
+                                                            placeholder="10-digit number"
+                                                            className={inputCls}
+                                                        />
+                                                    </Field>
+                                                    <Field label="Relation">
+                                                        <input
+                                                            value={f.ecRelation}
+                                                            onChange={set('ecRelation')}
+                                                            placeholder="e.g. Brother"
+                                                            className={inputCls}
+                                                        />
+                                                    </Field>
+                                                </div>
                                             </div>
                                         </div>
-                                    </div>
+                                        </>
+                                    )}
                                 </div>
+
+                                {notice && !serverError && (
+                                    <p className="mt-5 rounded-xl border border-teal-brand/30 bg-teal-brand/10 px-4 py-3 text-sm font-medium text-teal-brand">
+                                        {notice}
+                                    </p>
+                                )}
 
                                 {serverError && (
                                     <p className="mt-5 rounded-xl border border-red-400/40 bg-red-400/10 px-4 py-3 text-sm font-medium text-red-300">
@@ -329,11 +450,11 @@ export default function BecomePartner() {
                                     </p>
                                 )}
 
-                                <PrimaryButton type="submit" className="mt-6 w-full" disabled={submitting}>
-                                    {submitting ? 'Submitting…' : 'Submit application'} <Icon name="ArrowRight" className="h-5 w-5" />
+                                <PrimaryButton type="submit" className="mt-6 w-full" disabled={busy}>
+                                    {submitLabel} <Icon name="ArrowRight" className="h-5 w-5" />
                                 </PrimaryButton>
-                                <p className="mt-4 text-center text-xs text-ink/45">
-                                    By applying you agree to be contacted by the Orbit Motors team.
+                                <p className="mt-4 text-center text-sm text-ink/60">
+                                    Already a partner? <Link to="/rider/login" className="font-semibold text-teal-brand">Log in</Link>
                                 </p>
                             </form>
                         )}

@@ -4,12 +4,12 @@ import jwt from 'jsonwebtoken'
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import { User, publicUser } from '../../../shared/models/User.js'
-import { Otp } from '../../../shared/models/otp.js'
+import { Otp } from '../../../shared/models/customerOtp.js'
 import { sendOtp } from '../../../shared/services/sendOtp.js'
 import { config, isProd, CITIES } from '../../../config/index.js'
 import { asyncHandler, HttpError } from '../../../shared/utils/http.js'
 import { endSession, loadUser, requireAuth, startSession } from '../../../shared/middleware/auth.js'
-import { resolveVehicle } from '../../../shared/data/vehicles.js'
+import { resolveCatalogVehicle } from '../../../shared/data/vehicles.js'
 
 const router = Router()
 router.use(loadUser)
@@ -162,7 +162,7 @@ router.post(
     if (!phone) throw new HttpError(401, 'Your phone verification expired. Please verify your number again')
 
     const input = registerInput.parse(req.body)
-    const vehicle = resolveVehicle(input.car.brandId, input.car.modelId)
+    const vehicle = await resolveCatalogVehicle(input.car.brandId, input.car.modelId)
     if (!vehicle) throw new HttpError(400, 'Unknown car')
 
     try {
@@ -237,7 +237,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const input = carInput.parse(req.body)
     if (req.user.cars.length >= 10) throw new HttpError(400, 'You can save up to 10 cars')
-    const vehicle = resolveVehicle(input.brandId, input.modelId)
+    const vehicle = await resolveCatalogVehicle(input.brandId, input.modelId)
     if (!vehicle) throw new HttpError(400, 'Unknown car')
     req.user.cars.push({ ...input, label: vehicle.label, category: vehicle.category, isDefault: req.user.cars.length === 0 })
     await req.user.save()

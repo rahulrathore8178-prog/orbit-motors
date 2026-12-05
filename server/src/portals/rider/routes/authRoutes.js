@@ -7,6 +7,8 @@ import {
   changePasswordSchema,
   loginSchema,
   otpLoginSchema,
+  otpRequestSchema,
+  otpVerifySchema,
   refreshSchema,
   registerSchema,
   resetPasswordSchema,
@@ -16,6 +18,8 @@ import {
 const router = Router();
 
 // public
+router.post('/otp/request', authLimiter, validate(otpRequestSchema), ctrl.requestOtp);
+router.post('/otp/verify', authLimiter, validate(otpVerifySchema), ctrl.verifyRegistrationOtp);
 router.post('/register', authLimiter, validate(registerSchema), ctrl.register);
 router.post('/login', authLimiter, validate(loginSchema), ctrl.login);
 router.post('/login-otp', authLimiter, validate(otpLoginSchema), ctrl.loginOtp);

@@ -17,15 +17,26 @@ function ServiceRow({ service, onSaved }) {
   const [price, setPrice] = useState(String(service.price))
   const [duration, setDuration] = useState(String(service.duration))
   const [active, setActive] = useState(service.active)
+  const lines = (arr) => (arr ?? []).join('\n')
+  const toList = (text) => text.split('\n').map((t) => t.trim()).filter(Boolean)
+  const [includes, setIncludes] = useState(lines(service.includes))
+  const [instructions, setInstructions] = useState(lines(service.riderInstructions))
+  const [showDetails, setShowDetails] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const dirty = Number(price) !== service.price || Number(duration) !== service.duration || active !== service.active
+  const same = (text, arr) => JSON.stringify(toList(text)) === JSON.stringify(arr ?? [])
+  const dirty =
+    Number(price) !== service.price ||
+    Number(duration) !== service.duration ||
+    active !== service.active ||
+    !same(includes, service.includes) ||
+    !same(instructions, service.riderInstructions)
 
   const save = async () => {
     setBusy(true)
     setError('')
     try {
-      onSaved(await api.admin.updateService(service.key, { price: Number(price), duration: Number(duration), active }))
+      onSaved(await api.admin.updateService(service.key, { price: Number(price), duration: Number(duration), active, includes: toList(includes), riderInstructions: toList(instructions) }))
     } catch (e) {
       setError(e.message)
     } finally {
@@ -54,6 +65,25 @@ function ServiceRow({ service, onSaved }) {
         <button disabled={!dirty || busy} onClick={save} className="min-h-10 rounded-full bg-teal-brand px-5 py-2 text-xs font-bold text-black transition hover:brightness-110 disabled:opacity-30 md:min-h-0 md:px-4 md:py-1.5">
           {busy ? 'Saving…' : 'Save'}
         </button>
+      </div>
+      <div className="col-span-2 md:col-span-5">
+        <button type="button" onClick={() => setShowDetails((v) => !v)} className="text-xs font-semibold text-teal-brand">
+          {showDetails ? 'Hide' : 'Edit'} promises and rider checklist
+        </button>
+        {showDetails && (
+          <div className="mt-3 grid gap-4 md:grid-cols-2">
+            <label className="block">
+              <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-ink/50">Promised to the customer (one per line)</span>
+              <textarea value={includes} onChange={(e) => setIncludes(e.target.value)} rows={5} className={inputCls} />
+              <span className="mt-1 block text-xs text-ink/40">Shown in every portal. Copied onto each booking when it is made.</span>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-ink/50">Rider checklist (one per line)</span>
+              <textarea value={instructions} onChange={(e) => setInstructions(e.target.value)} rows={5} className={inputCls} />
+              <span className="mt-1 block text-xs text-ink/40">Shown to the rider and admin only. Not shown to customers.</span>
+            </label>
+          </div>
+        )}
       </div>
     </div>
   )
