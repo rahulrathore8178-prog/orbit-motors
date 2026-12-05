@@ -1,7 +1,8 @@
 export class ApiError extends Error {
-  constructor(status, message) {
+  constructor(status, message, data = null) {
     super(message)
     this.status = status
+    this.data = data // the server's full JSON response, handy for console debugging
   }
 }
 
@@ -26,52 +27,96 @@ async function request(path, options = {}) {
       window.dispatchEvent(new Event('admin:unauthorized'))
     }
     const detail = data?.details?.map((d) => d.message).join(', ')
-    throw new ApiError(res.status, detail || data?.error || 'Something went wrong. Please try again.')
+    throw new ApiError(res.status, detail || data?.error || 'Something went wrong. Please try again.', data)
   }
   return data
 }
 
-export const api = {
-  services: () => request('/services'),
-  cars: () => request('/cars'),
-  config: () => request('/config'),
-  slots: (date, city) => request(`/slots?date=${date}&city=${encodeURIComponent(city)}`),
-  createBooking: (body) => request('/bookings', { method: 'POST', body: JSON.stringify(body) }),
-  me: () => request('/auth/me'),
-  login: (body) => request('/auth/login', { method: 'POST', body: JSON.stringify(body) }),
-  register: (body) => request('/auth/register', { method: 'POST', body: JSON.stringify(body) }),
-  requestOtp: (phone) => request('/auth/otp/request', { method: 'POST', body: JSON.stringify({ phone }) }),
-  verifyOtp: (phone, code) => request('/auth/otp/verify', { method: 'POST', body: JSON.stringify({ phone, code }) }),
-  registrationStatus: () => request('/auth/register/pending'),
-  registerCustomer: (body) => request('/auth/register', { method: 'POST', body: JSON.stringify(body) }),
-  brands: () => request('/vehicles/brands'),
-  models: (brandId) => request(`/vehicles/brands/${encodeURIComponent(brandId)}/models`),
-  renameCar: (id, nickname) =>
-    request(`/auth/me/cars/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ nickname }) }),
-  addCar: (body) => request('/auth/me/cars', { method: 'POST', body: JSON.stringify(body) }),
-  addAddress: (body) => request('/auth/me/addresses', { method: 'POST', body: JSON.stringify(body) }),
-  registerCustomer: (body) => request('/auth/register', { method: 'POST', body: JSON.stringify(body) }),
-  logout: () => request('/auth/logout', { method: 'POST' }),
-  myBookings: () => request('/bookings/mine'),
-  cancelBooking: (code) => request(`/bookings/${encodeURIComponent(code)}/cancel`, { method: 'PATCH' }),
-  createPaymentOrder: (code) => request('/payments/order', { method: 'POST', body: JSON.stringify({ code }) }),
-  verifyPayment: (body) => request('/payments/verify', { method: 'POST', body: JSON.stringify(body) }),
+const json = (method, body) => ({ method, body: JSON.stringify(body) })
 
+export const api = {
+  // ----- Catalog (public) -----
+  services: () => request('/services'),
+
+  cars: () => request('/cars'),
+
+  config: () => request('/config'),
+
+  slots: (date, city) => request(`/slots?date=${date}&city=${encodeURIComponent(city)}`),
+
+  brands: () => request('/vehicles/brands'),
+
+  models: (brandId) => request(`/vehicles/brands/${encodeURIComponent(brandId)}/models`),
+
+  // ----- Customer auth -----
+  me: () => request('/auth/me'),
+
+  login: (body) => request('/auth/login', json('POST', body)),
+
+  logout: () => request('/auth/logout', { method: 'POST' }),
+
+  requestOtp: (phone) => request('/auth/otp/request', json('POST', { phone })),
+
+  verifyOtp: (phone, code) => request('/auth/otp/verify', json('POST', { phone, code })),
+
+  registrationStatus: () => request('/auth/register/pending'),
+
+  registerCustomer: (body) => request('/auth/register', json('POST', body)),
+
+  // ----- Customer profile -----
+  renameCar: (id, nickname) => request(`/auth/me/cars/${encodeURIComponent(id)}`, json('PATCH', { nickname })),
+
+  addCar: (body) => request('/auth/me/cars', json('POST', body)),
+
+  addAddress: (body) => request('/auth/me/addresses', json('POST', body)),
+
+  // ----- Bookings -----
+  createBooking: (body) => request('/bookings', json('POST', body)),
+
+  myBookings: () => request('/bookings/mine'),
+
+  cancelBooking: (code) => request(`/bookings/${encodeURIComponent(code)}/cancel`, { method: 'PATCH' }),
+
+  approveBooking: (code) => request(`/bookings/${encodeURIComponent(code)}/approve`, { method: 'POST' }),
+
+  requestRework: (code, note) => request(`/bookings/${encodeURIComponent(code)}/rework`, json('POST', { note })),
+
+  // ----- Payments -----
+  createPaymentOrder: (code) => request('/payments/order', json('POST', { code })),
+
+  verifyPayment: (body) => request('/payments/verify', json('POST', body)),
+
+  // ----- Admin -----
   admin: {
+    // auth
     me: () => request('/admin/me'),
-    login: (body) => request('/admin/login', { method: 'POST', body: JSON.stringify(body) }),
-    register: (body) => request('/admin/register', { method: 'POST', body: JSON.stringify(body) }),
+
+    login: (body) => request('/admin/login', json('POST', body)),
+
+    register: (body) => request('/admin/register', json('POST', body)),
+
     logout: () => request('/admin/logout', { method: 'POST' }),
+
+    // dashboard
     stats: () => request('/admin/stats'),
+
+    // bookings
     bookings: (params) => request(`/admin/bookings?${params}`),
-    setStatus: (code, status) =>
-      request(`/admin/bookings/${encodeURIComponent(code)}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
-    services: () => request('/admin/services'),
+
+    setStatus: (code, status) => request(`/admin/bookings/${encodeURIComponent(code)}/status`, json('PATCH', { status })),
+
     retryRefund: (code) => request(`/admin/bookings/${encodeURIComponent(code)}/refund`, { method: 'POST' }),
+
+    forceComplete: (code, reason) => request(`/admin/bookings/${encodeURIComponent(code)}/force-complete`, json('POST', { reason })),
+
+    assignRider: (code, servicemanId) => request(`/admin/bookings/${encodeURIComponent(code)}/assign`, json('POST', { servicemanId })),
+
+    // riders
     servicemen: () => request('/admin/servicemen'),
-    assignRider: (code, servicemanId) =>
-      request(`/admin/bookings/${encodeURIComponent(code)}/assign`, { method: 'POST', body: JSON.stringify({ servicemanId }) }),
-    updateService: (key, patch) =>
-      request(`/admin/services/${encodeURIComponent(key)}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+
+    // services
+    services: () => request('/admin/services'),
+
+    updateService: (key, patch) => request(`/admin/services/${encodeURIComponent(key)}`, json('PATCH', patch)),
   },
 }

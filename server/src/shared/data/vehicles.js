@@ -1,3 +1,5 @@
+import { Brand } from '../models/brand.js'
+
 export const CATEGORIES = [
     { id: 'hatchback', label: 'Hatchback', multiplier: 1 },
     { id: 'sedan', label: 'Sedan', multiplier: 1.2 },
@@ -59,4 +61,26 @@ export const findModel = (modelId) => BRANDS.flatMap((b) => b.models).find((m) =
 export const resolveVehicle = (brandId, modelId) => {
     const m = findModel(modelId)
     return m && m.brandId === brandId ? m : null
+}
+
+export async function resolveCatalogVehicle(brandId, modelId) {
+    const brand = await Brand.findOne({ brandId: String(brandId).trim().toUpperCase() })
+        .select('brandId brandName models')
+        .lean()
+    const model = brand?.models.find((item) => item.modelId === String(modelId).trim().toUpperCase())
+
+    if (!brand || !model) return resolveVehicle(brandId, modelId)
+
+    const category = byId[model.categoryId.toLowerCase()]
+    if (!category) return null
+
+    return {
+        id: `${brand.brandId.toLowerCase()}-${model.modelId.toLowerCase()}`,
+        brandId: brand.brandId,
+        modelId: model.modelId,
+        label: `${brand.brandName} ${model.modelName}`,
+        category: category.id,
+        categoryLabel: category.label,
+        multiplier: category.multiplier,
+    }
 }

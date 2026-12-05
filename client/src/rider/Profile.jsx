@@ -23,7 +23,7 @@ function useSection() {
 
 function ProfileForm() {
   const { serviceman, setServiceman } = useRider()
-  const [form, setForm] = useState({ name: serviceman.name, username: serviceman.username })
+  const [form, setForm] = useState({ name: serviceman.name })
   const [state, run] = useSection()
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
 
@@ -37,7 +37,6 @@ function ProfileForm() {
       <h2 className="mb-4 font-bold">Profile</h2>
       <form onSubmit={submit} className="space-y-4">
         <Field label="Name"><input value={form.name} onChange={set('name')} minLength={2} maxLength={80} required className={inputCls} /></Field>
-        <Field label="Username"><input value={form.username} onChange={set('username')} minLength={3} maxLength={30} pattern="[A-Za-z0-9._]+" required className={inputCls} /></Field>
         <dl className="grid grid-cols-2 gap-3 text-sm">
           <div><dt className="text-xs uppercase tracking-wide text-ink/40">Serviceman ID</dt><dd className="font-mono font-bold text-teal-brand">{serviceman.staffId}</dd></div>
           <div><dt className="text-xs uppercase tracking-wide text-ink/40">Mobile</dt><dd>{serviceman.phone}</dd></div>

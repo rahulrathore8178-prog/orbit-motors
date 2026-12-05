@@ -4,16 +4,17 @@ const BASE = `${API_BASE}/api/rider`
 const REFRESH_KEY = 'om_rider_refresh'
 
 export class RiderApiError extends Error {
-  constructor(status, message) {
+  constructor(status, message, data = null) {
     super(message)
     this.status = status
+    this.data = data // the server's full JSON response, handy for console debugging
   }
 }
 
 // Access token lives in memory only; the refresh token survives reloads so riders stay signed in.
 let accessToken = null
 let refreshing = null
-let onSessionExpired = () => {}
+let onSessionExpired = () => { }
 
 export const hasStoredSession = () => Boolean(localStorage.getItem(REFRESH_KEY))
 export const setSessionExpiredHandler = (fn) => (onSessionExpired = fn)
@@ -38,7 +39,7 @@ async function refreshTokens() {
   })
     .then(async (res) => {
       const body = await res.json().catch(() => null)
-      if (!res.ok) throw new RiderApiError(res.status, body?.message || 'Session expired. Please log in again.')
+      if (!res.ok) throw new RiderApiError(res.status, body?.message || 'Session expired. Please log in again.', body)
       storeTokens(body.data.tokens)
     })
     .catch((err) => {
@@ -86,7 +87,7 @@ async function request(path, { method = 'GET', body, form, auth = true, retry = 
   const payload = await res.json().catch(() => null)
   if (!res.ok) {
     const detail = payload?.details?.map((d) => d.message).join(', ')
-    throw new RiderApiError(res.status, detail || payload?.message || 'Something went wrong. Please try again.')
+    throw new RiderApiError(res.status, detail || payload?.message || 'Something went wrong. Please try again.', payload)
   }
   return payload.data
 }
@@ -94,29 +95,57 @@ async function request(path, { method = 'GET', body, form, auth = true, retry = 
 const post = (path, body, opts) => request(path, { method: 'POST', body, ...opts })
 
 export const riderApi = {
+  // ----- Auth: registration -----
+  requestOtp: (phone, purpose) => post('/auth/otp/request', { phone, purpose }, { auth: false }),
+
+  verifyRegistrationOtp: (phone, code) => post('/auth/otp/verify', { phone, code }, { auth: false }),
+
   register: (body) => post('/auth/register', body, { auth: false }),
+
+  // ----- Auth: login -----
   login: (body) => post('/auth/login', body, { auth: false }),
-  loginOtp: (body) => post('/auth/login-otp', body, { auth: false }),
+
+  loginOtp: (phone, code) => post('/auth/login-otp', { phone, code }, { auth: false }),
+
   resetPassword: (body) => post('/auth/reset-password', body, { auth: false }),
+
+  // ----- Auth: session and password -----
   setPassword: (password) => post('/auth/set-password', { password }),
+
   changePassword: (body) => post('/auth/change-password', body),
+
   logout: (refreshToken) => post('/auth/logout', { refreshToken }, { auth: false }),
+
   logoutAll: () => post('/auth/logout-all'),
 
+  // ----- Profile -----
   me: () => request('/me'),
+
   updateMe: (body) => request('/me', { method: 'PATCH', body }),
+
   setStatus: (status) => request('/me/status', { method: 'PATCH', body: { status } }),
+
   setLocation: (latitude, longitude) => request('/me/location', { method: 'PATCH', body: { latitude, longitude } }),
+
   saveEmergencyContact: (body) => request('/me/emergency-contact', { method: 'PUT', body }),
+
   clearEmergencyContact: () => request('/me/emergency-contact', { method: 'DELETE' }),
 
+  // ----- Leaves -----
   leaves: () => request('/leaves'),
+
   createLeave: (body) => post('/leaves', body),
+
   cancelLeave: (id) => request(`/leaves/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
+  // ----- Jobs -----
   jobs: () => request('/jobs'),
+
   job: (id) => request(`/jobs/${encodeURIComponent(id)}`),
+
   uploadPhoto: (id, form) => post(`/jobs/${encodeURIComponent(id)}/photos`, undefined, { form }),
+
   startJob: (id) => post(`/jobs/${encodeURIComponent(id)}/start`),
+
   completeJob: (id, note) => post(`/jobs/${encodeURIComponent(id)}/complete`, note ? { note } : {}),
 }

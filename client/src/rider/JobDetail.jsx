@@ -190,13 +190,38 @@ export default function JobDetail() {
         </dl>
       </Card>
 
+      {job.status === 'rework' && (
+        <Notice>Customer asked for rework{job.customerDecision?.note ? `: ${job.customerDecision.note}` : '.'} Retake all 4 after photos once it is fixed.</Notice>
+      )}
+
+      {(job.serviceSnapshot?.includes?.length > 0 || job.serviceSnapshot?.riderInstructions?.length > 0) && (
+        <Card className="space-y-4 text-sm">
+          {job.serviceSnapshot.includes.length > 0 && (
+            <div>
+              <h2 className="mb-2 font-bold">Promised to the customer</h2>
+              <ul className="space-y-1 text-ink/80">{job.serviceSnapshot.includes.map((t) => <li key={t}>• {t}</li>)}</ul>
+            </div>
+          )}
+          {job.serviceSnapshot.riderInstructions.length > 0 && (
+            <div>
+              <h2 className="mb-2 font-bold">Your checklist</h2>
+              <ul className="space-y-1 text-ink/80">{job.serviceSnapshot.riderInstructions.map((t) => <li key={t}>☐ {t}</li>)}</ul>
+            </div>
+          )}
+        </Card>
+      )}
+
       <Notice>{error}</Notice>
 
       <PhotoSection title="Before photos" phase="before" job={job} editable={job.status === 'assigned'} uploadingKey={uploadingKey} onPick={pickPhoto} />
 
       {job.status === 'assigned' && (
-        <PrimaryButton onClick={act(() => riderApi.startJob(job._id))} disabled={!beforeDone || busy} className="w-full">
-          {busy ? 'Starting…' : beforeDone ? 'Start job' : 'Take all 4 before photos to start'}
+        <PrimaryButton
+          onClick={() => window.confirm('Start this job now? This confirms the before photos show the customer\'s car.') && act(() => riderApi.startJob(job._id))()}
+          disabled={!beforeDone || busy}
+          className="w-full"
+        >
+          {busy ? 'Starting…' : beforeDone ? 'Confirm and start job' : 'Take all 4 before photos to start'}
         </PrimaryButton>
       )}
 
@@ -216,8 +241,8 @@ export default function JobDetail() {
         </Card>
       )}
 
-      {job.status === 'awaitingApproval' && <Notice kind="success">Job submitted. Waiting for the customer to approve.</Notice>}
+      {job.status === 'awaitingApproval' && <Notice kind="success">Job submitted. It completes once the customer approves it.</Notice>}
       {job.status === 'cancelled' && <Notice>This job was cancelled because the booking was cancelled.</Notice>}
     </div>
   )
-}
+} 

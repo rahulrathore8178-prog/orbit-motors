@@ -11,7 +11,10 @@ export const expireUnpaidBookings = () =>
       status: 'pending',
       createdAt: { $lt: new Date(Date.now() - PAYMENT_HOLD_MINUTES * 60_000) },
     },
-    { status: 'cancelled' },
+    {
+      $set: { status: 'cancelled', stage: 'cancelled' },
+      $push: { stageHistory: { stage: 'cancelled', at: new Date(), by: 'system', note: 'Payment not completed in time' } },
+    },
   )
 
 /** Full refund for a paid booking; leaves it as refund_pending if the provider call fails. */

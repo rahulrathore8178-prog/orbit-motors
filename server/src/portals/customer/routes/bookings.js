@@ -7,10 +7,14 @@ import { CITIES, SLOTS, DOORSTEP_FEE, paymentsEnabled } from '../../../config/in
 import { isBookableDate, isSlotInPast } from '../../../shared/utils/time.js'
 import { asyncHandler, HttpError } from '../../../shared/utils/http.js'
 import { publicView } from '../utils/views.js'
+import { viewOne, viewsFor } from '../../../shared/views/bookingView.js'
+import { advanceStage, stagePatch } from '../../../shared/services/stageServices.js'
+import { CANCELLABLE_STAGES } from '../../../shared/stages.js'
+import { Job } from '../../../shared/models/Job.js'
 import { expireUnpaidBookings, refundBooking } from '../../../shared/services/payments.js'
 import { assertJobNotStarted, cancelJob } from '../../rider/services/dispatchService.js'
 import { loadUser, requireAuth } from '../../../shared/middleware/auth.js'
-import { resolveVehicle } from '../../../shared/data/vehicles.js'
+import { resolveCatalogVehicle } from '../../../shared/data/vehicles.js'
 
 const router = Router()
 router.use(loadUser)
@@ -40,8 +44,16 @@ router.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     await expireUnpaidBookings()
+    const digits = String(req.user.phone ?? '').replace(/\D/g, '')
+    const localPhone = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits
+    if (localPhone.length === 10) {
+      await Booking.updateMany(
+        { user: null, phone: { $in: [localPhone, `+91${localPhone}`] } },
+        { $set: { user: req.user._id } },
+      )
+    }
     const bookings = await Booking.find({ user: req.user._id }).sort({ createdAt: -1 }).lean()
-    res.json(bookings.map(publicView))
+    res.json(await viewsFor(bookings, 'customer'))
   }),
 )
 
@@ -52,16 +64,56 @@ router.patch(
     const owner = { code: req.params.code, user: req.user._id }
     if (await Booking.exists(owner)) await assertJobNotStarted(req.params.code)
     const cancelled = await Booking.findOneAndUpdate(
-      { ...owner, status: { $in: ['pending', 'confirmed'] } },
-      { status: 'cancelled' },
+      { ...owner, status: { $in: ['pending', 'confirmed'] }, stage: { $in: CANCELLABLE_STAGES } },
+      stagePatch({ to: 'cancelled', actor: { type: 'customer', name: req.user.name }, note: 'Cancelled by customer' }),
       { returnDocument: 'after' },
     )
     if (cancelled) {
       await cancelJob(cancelled.code)
-      return res.json(publicView(await refundBooking(cancelled)))
+      return res.json(await viewOne(await refundBooking(cancelled), 'customer'))
     }
     if (!(await Booking.exists(owner))) throw new HttpError(404, 'Booking not found')
     throw new HttpError(409, 'This booking can no longer be cancelled')
+  }),
+)
+
+// The customer's decision on finished work. Approving is the ONLY thing that completes a service.
+router.post(
+  '/:code/approve',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const { booking } = await advanceStage({
+      bookingCode: req.params.code,
+      to: 'completed',
+      from: ['awaiting_approval'],
+      actor: { type: 'customer', name: req.user.name },
+      note: 'Approved by customer',
+      where: { user: req.user._id },
+      jobSet: { customerDecision: { decision: 'approved', decidedAt: new Date() } },
+    })
+    res.json(await viewOne(booking, 'customer'))
+  }),
+)
+
+// "Needs improvement": the job goes back to the rider (Ongoing) with the customer's note, and the rider must retake the after photos.
+router.post(
+  '/:code/rework',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const { note } = z.object({ note: z.string().trim().min(3, 'Tell the rider what needs fixing').max(300) }).parse(req.body)
+    const { booking } = await advanceStage({
+      bookingCode: req.params.code,
+      to: 'ongoing',
+      from: ['awaiting_approval'],
+      actor: { type: 'customer', name: req.user.name },
+      note,
+      inc: { reworkCount: 1 },
+      where: { user: req.user._id },
+      jobStatus: 'rework',
+      jobSet: { customerDecision: { decision: 'rework', note, decidedAt: new Date() } },
+    })
+    await Job.updateOne({ bookingCode: booking.code }, { $set: { 'photos.$[p].superseded': true } }, { arrayFilters: [{ 'p.phase': 'after' }] })
+    res.json(await viewOne(booking, 'customer'))
   }),
 )
 
@@ -81,7 +133,7 @@ router.post(
     if (!slot) throw new HttpError(400, 'Unknown time slot')
     if (isSlotInPast(input.date, slot.minutes)) throw new HttpError(409, 'That slot has already passed')
 
-    const vehicle = resolveVehicle(input.brandId, input.modelId)
+    const vehicle = await resolveCatalogVehicle(input.brandId, input.modelId)
     if (!vehicle) throw new HttpError(400, 'Unknown car')
     const service = await Service.findOne({ key: input.serviceId, active: true }).lean()
     if (!service) throw new HttpError(400, 'Unknown service')
@@ -109,6 +161,8 @@ router.post(
         fee: DOORSTEP_FEE,
         total: price + DOORSTEP_FEE,
         paymentMethod: input.paymentMethod,
+        serviceSnapshot: { includes: service.includes ?? [], riderInstructions: service.riderInstructions ?? [] },
+        stageHistory: [{ stage: 'booked', by: 'customer', byName: input.customerName }],
       })
       res.status(201).json(publicView(booking))
     } catch (err) {

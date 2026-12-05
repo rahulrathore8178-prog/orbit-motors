@@ -3,9 +3,8 @@ import { toPoint } from '../../../shared/models/pointSchema.js';
 import { Serviceman } from '../../../shared/models/Serviceman.js';
 import { ApiError } from '../utils/ApiError.js';
 
-export const updateProfile = async (serviceman, { name, username }) => {
+export const updateProfile = async (serviceman, { name }) => {
   if (name !== undefined) serviceman.name = name;
-  if (username !== undefined) serviceman.username = username;
   return serviceman.save();
 };
 

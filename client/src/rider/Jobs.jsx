@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react'
 import { riderApi } from './riderApi'
 import JobCard from './JobCard'
-import { ACTIVE_JOB_STATUSES, Card, FullSpinner, Notice } from './riderUi'
+import { Card, FullSpinner, Notice } from './riderUi'
 
 const TABS = [
-  ['active', 'Active', (j) => ACTIVE_JOB_STATUSES.includes(j.status)],
+  ['assigned', 'Assigned', (j) => j.status === 'assigned'],
+  ['ongoing', 'Ongoing', (j) => ['inProgress', 'rework'].includes(j.status)],
   ['review', 'Awaiting approval', (j) => j.status === 'awaitingApproval'],
-  ['history', 'History', (j) => ['approved', 'rejected', 'cancelled'].includes(j.status)],
+  ['history', 'Completed', (j) => ['approved', 'rejected', 'cancelled'].includes(j.status)],
 ]
 
 export default function Jobs() {
   const [jobs, setJobs] = useState(null)
   const [error, setError] = useState('')
-  const [tab, setTab] = useState('active')
+  const [tab, setTab] = useState('assigned')
 
   useEffect(() => {
     riderApi
@@ -27,7 +28,7 @@ export default function Jobs() {
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-extrabold">Jobs</h1>
-      <div className="grid grid-cols-3 gap-1 rounded-full bg-white/5 p-1">
+      <div className="grid grid-cols-4 gap-1 rounded-full bg-white/5 p-1">
         {TABS.map(([key, label]) => (
           <button
             key={key}

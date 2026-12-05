@@ -4,9 +4,19 @@ import { sendSuccess } from '../utils/response.js';
 
 const deviceOf = (req) => (req.get('user-agent') || 'unknown').slice(0, 120);
 
+export const requestOtp = asyncHandler(async (req, res) => {
+  const info = await authService.requestOtp(req.body);
+  sendSuccess(res, info, 'OTP sent');
+});
+
+export const verifyRegistrationOtp = asyncHandler(async (req, res) => {
+  const data = await authService.verifyRegistrationOtp(req.body);
+  sendSuccess(res, data, 'Number verified');
+});
+
 export const register = asyncHandler(async (req, res) => {
   const { serviceman, tokens } = await authService.register({ ...req.body, device: deviceOf(req) });
-  sendSuccess(res, { serviceman, tokens, nextStep: 'SET_PASSWORD' }, 'Account created. Please set a password.', 201);
+  sendSuccess(res, { serviceman, tokens }, `Account created. Your OM ID is ${serviceman.staffId}`, 201);
 });
 
 export const setPassword = asyncHandler(async (req, res) => {

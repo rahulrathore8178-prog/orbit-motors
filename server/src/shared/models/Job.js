@@ -37,6 +37,10 @@ const jobSchema = new Schema(
       plateNumber: { type: String, uppercase: true, trim: true },
     },
     serviceName: String,
+    serviceSnapshot: {
+      includes: { type: [String], default: [] },
+      riderInstructions: { type: [String], default: [] },
+    },
     scheduledAt: Date,
     serviceLocation: { address: String, point: { type: pointSchema, default: undefined } },
 

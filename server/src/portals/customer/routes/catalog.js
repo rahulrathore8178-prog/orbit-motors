@@ -1,4 +1,3 @@
-
 import { Router } from 'express'
 import { z } from 'zod'
 
@@ -39,7 +38,7 @@ router.get(
       .sort({ price: 1 })
       .lean()
 
-    res.json(services.map(strip))
+    res.json(services.map(({ riderInstructions, ...rest }) => strip(rest)))
   }),
 )
 

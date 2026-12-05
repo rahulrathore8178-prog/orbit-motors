@@ -5,13 +5,6 @@ import { latitudeSchema, longitudeSchema, phoneSchema } from './common.js';
 export const updateProfileSchema = z
   .object({
     name: z.string().trim().min(2).max(80).optional(),
-    username: z
-      .string()
-      .trim()
-      .min(3)
-      .max(30)
-      .regex(/^[A-Za-z0-9._]+$/, 'Only letters, numbers, dot and underscore allowed')
-      .optional(),
   })
   .refine((data) => Object.keys(data).length > 0, { message: 'Nothing to update' });
 
