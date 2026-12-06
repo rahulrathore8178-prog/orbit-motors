@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { Service } from '../../../shared/models/Service.js'
 import { Car } from '../../../shared/models/Car.js'
 import { Brand } from '../../../shared/models/brand.js'
-import { Booking, ACTIVE_STATUSES } from '../../../shared/models/Booking.js'
+import { hasCapacity, loadDay } from '../../../shared/services/availability.js'
 
 import {
   BOOKING_WINDOW_DAYS,
@@ -165,22 +165,18 @@ router.get(
 
     await expireUnpaidBookings()
 
-    const booked = await Booking.find(
-      {
-        city,
-        date,
-        status: { $in: ACTIVE_STATUSES },
-      },
-      'slotId',
-    ).lean()
-
-    const bookedIds = new Set(booked.map((b) => b.slotId))
+    // A slot is open while some rider on shift can still fit at least the shortest service.
+    // The exact duration is checked again when the booking is made.
+    const [day, shortest] = await Promise.all([
+      loadDay(city, date),
+      Service.findOne({ active: true }, 'duration').sort({ duration: 1 }).lean(),
+    ])
 
     res.json(
       SLOTS.map((s) => ({
         id: s.id,
         label: s.label,
-        taken: bookedIds.has(s.id) || isSlotInPast(date, s.minutes),
+        taken: isSlotInPast(date, s.minutes) || !hasCapacity(day, s.minutes, shortest?.duration ?? 30),
       })),
     )
   }),

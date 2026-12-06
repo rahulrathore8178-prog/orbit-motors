@@ -1,4 +1,5 @@
-import { LEAVE_POLICY, LEAVE_STATUS, SERVICEMAN_STATUS } from '../../../config/rider.js';
+import { JOB_STATUS, LEAVE_POLICY, LEAVE_STATUS, SERVICEMAN_STATUS } from '../../../config/rider.js';
+import { Job } from '../../../shared/models/Job.js';
 import { Leave } from '../../../shared/models/Leave.js';
 import { Serviceman } from '../../../shared/models/Serviceman.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -18,7 +19,7 @@ const dueFilter = (now) => ({
 /**
  * The single place where leave <-> serviceman status changes happen.
  *   scheduled -> ongoing   : serviceman becomes "onleave" (with reason)
- *   ongoing   -> completed : serviceman goes back to "inactive" (must tap Active himself)
+ *   ongoing   -> completed : serviceman goes back to "available"
  */
 export const applyLeaveTransition = async (leave, now = new Date()) => {
   const serviceman = await Serviceman.findById(leave.serviceman);
@@ -51,7 +52,7 @@ export const applyLeaveTransition = async (leave, now = new Date()) => {
     leave.status = LEAVE_STATUS.COMPLETED;
     await leave.save();
     if (String(serviceman.currentLeave?.leaveId) === String(leave._id)) {
-      serviceman.status = SERVICEMAN_STATUS.INACTIVE;
+      serviceman.status = SERVICEMAN_STATUS.AVAILABLE;
       serviceman.currentLeave = undefined;
       await serviceman.save();
     }
@@ -87,6 +88,13 @@ export const createLeave = async (serviceman, { startDate, endDate, reason }) =>
   });
   if (overlapping) throw new ApiError(409, 'You already have a leave in this period');
 
+  const booked = await Job.countDocuments({
+    serviceman: serviceman._id,
+    status: JOB_STATUS.ASSIGNED,
+    scheduledAt: { $gte: startDate, $lt: endDate },
+  });
+  if (booked) throw new ApiError(409, `You have ${booked} job(s) booked in this period. Ask your admin to reassign them first.`);
+
   return Leave.create({ serviceman: serviceman._id, startDate, endDate, reason });
 };
 
@@ -104,7 +112,7 @@ export const cancelLeave = async (serviceman, leaveId) => {
   await leave.save();
 
   if (wasOngoing && String(serviceman.currentLeave?.leaveId) === String(leave._id)) {
-    serviceman.status = SERVICEMAN_STATUS.INACTIVE;
+    serviceman.status = SERVICEMAN_STATUS.AVAILABLE;
     serviceman.currentLeave = undefined;
     await serviceman.save();
   }

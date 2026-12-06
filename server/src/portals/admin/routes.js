@@ -6,10 +6,19 @@ import { viewOne, viewsFor } from '../../shared/views/bookingView.js'
 import { CANCELLABLE_STAGES, STAGE_LIST } from '../../shared/stages.js'
 import { Service } from '../../shared/models/Service.js'
 import { CITIES } from '../../config/index.js'
-import { nowInZone } from '../../shared/utils/time.js'
+import { addDays, nowInZone } from '../../shared/utils/time.js'
+import { isValidObjectId } from 'mongoose'
+import { ShiftRequest } from '../../shared/models/ShiftRequest.js'
+import { Serviceman } from '../../shared/models/Serviceman.js'
+import { Job } from '../../shared/models/Job.js'
+import { SHIFT_HOURS } from '../../config/rider.js'
+import { istDate, istTime, shiftFor, shiftLabel } from '../../shared/utils/shifts.js'
+import { withLock } from '../../shared/utils/lock.js'
 import { asyncHandler, HttpError } from '../../shared/utils/http.js'
 import { expireUnpaidBookings, refundBooking } from '../../shared/services/payments.js'
-import { assertJobNotStarted, assignJob, cancelJob, listServicemen } from '../rider/services/dispatchService.js'
+import { assertJobNotStarted, assignJob, cancelJob, ridersForBooking } from '../rider/services/dispatchService.js'
+import partnerRoutes from './partners.js'
+import { getAnalytics } from './analytics.js'
 import adminAuthRoutes from './routes/adminAuthRoutes.js'
 import { requireAdmin, requireSameOrigin } from './auth/session.js'
 
@@ -26,7 +35,8 @@ const serviceView = ({ _id, __v, createdAt, updatedAt, ...rest }) => rest
 
 const listQuery = z.object({
   status: z.enum(BOOKING_STATUSES).optional(),
-  stage: z.enum(STAGE_LIST).optional(),
+  // One stage or several, comma separated (the Ongoing tab covers ongoing + awaiting_approval).
+  stage: z.string().refine((v) => v.split(',').every((s) => STAGE_LIST.includes(s)), 'Invalid stage').optional(),
   city: z.enum(CITIES).optional(),
   date: dateStr.optional(),
   q: z.string().trim().max(80).optional(),
@@ -38,24 +48,35 @@ router.get(
   '/stats',
   asyncHandler(async (_req, res) => {
     const today = nowInZone().date
-    const [byStatus, revenue, todayCount, upcoming] = await Promise.all([
+    const tomorrow = addDays(today, 1)
+    const [byStatus, revenue, todayCount, upcoming, unassigned, shiftRequests, byStage] = await Promise.all([
       Booking.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
       Booking.aggregate([{ $match: { status: 'completed' } }, { $group: { _id: null, total: { $sum: '$total' } } }]),
       Booking.countDocuments({ date: today, status: { $in: ACTIVE_STATUSES } }),
       Booking.countDocuments({ date: { $gte: today }, status: { $in: ['pending', 'confirmed'] } }),
+      Booking.countDocuments({ date: tomorrow, stage: 'booked', status: { $ne: 'cancelled' } }),
+      ShiftRequest.countDocuments({ status: 'pending' }),
+      Booking.aggregate([{ $group: { _id: '$stage', count: { $sum: 1 } } }]),
     ])
     const counts = Object.fromEntries(BOOKING_STATUSES.map((s) => [s, 0]))
     byStatus.forEach((r) => (counts[r._id] = r.count))
-    res.json({ counts, revenue: revenue[0]?.total ?? 0, today: todayCount, upcoming })
+    res.json({ counts, revenue: revenue[0]?.total ?? 0, today: todayCount, upcoming, stages: Object.fromEntries(byStage.map((r) => [r._id, r.count])), unassignedTomorrow: unassigned, tomorrow, shiftRequests })
   }),
 )
+
+router.get(
+  '/analytics',
+  asyncHandler(async (_req, res) => res.json(await getAnalytics())),
+)
+
+router.use(partnerRoutes)
 
 router.get(
   '/bookings',
   asyncHandler(async (req, res) => {
     const { status, stage, city, date, q, page, limit } = listQuery.parse(req.query)
     await expireUnpaidBookings()
-    const filter = { ...(status && { status }), ...(stage && { stage }), ...(city && { city }), ...(date && { date }) }
+    const filter = { ...(status && { status }), ...(stage && { stage: { $in: stage.split(',') } }), ...(city && { city }), ...(date && { date }) }
     if (q) {
       const rx = new RegExp(escapeRegex(q), 'i')
       filter.$or = [{ code: rx }, { customerName: rx }, { phone: rx }]
@@ -115,9 +136,71 @@ router.post(
   }),
 )
 
+// Riders for one booking, with shift and availability, so only a free rider can be picked.
 router.get(
-  '/servicemen',
-  asyncHandler(async (_req, res) => res.json(await listServicemen())),
+  '/bookings/:code/riders',
+  asyncHandler(async (req, res) => {
+    const booking = await Booking.findOne({ code: req.params.code }).lean()
+    if (!booking) throw new HttpError(404, 'Booking not found')
+    res.json(await ridersForBooking(booking))
+  }),
+)
+
+router.get(
+  '/shift-requests',
+  asyncHandler(async (_req, res) => {
+    const list = await ShiftRequest.find().sort({ createdAt: -1 }).limit(100).populate('serviceman', 'name staffId city photo').lean()
+    res.json(
+      list
+        .filter((r) => r.serviceman)
+        .map((r) => ({
+          id: String(r._id),
+          rider: { name: r.serviceman.name, staffId: r.serviceman.staffId, city: r.serviceman.city, photoUrl: r.serviceman.photo?.url ?? null },
+          from: shiftLabel(r.fromStart),
+          to: shiftLabel(r.toStart),
+          reason: r.reason ?? '',
+          status: r.status,
+          adminNote: r.adminNote ?? '',
+          effectiveFrom: r.effectiveFrom ?? null,
+          createdAt: r.createdAt,
+        }))
+        .sort((a, b) => (b.status === 'pending') - (a.status === 'pending')),
+    )
+  }),
+)
+
+router.patch(
+  '/shift-requests/:id',
+  asyncHandler(async (req, res) => {
+    const { decision, note } = z
+      .object({ decision: z.enum(['approved', 'rejected']), note: z.string().trim().max(200).optional() })
+      .parse(req.body)
+    if (!isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid application')
+    const effectiveFrom = decision === 'approved' ? addDays(istDate(), 1) : undefined
+    const request = await ShiftRequest.findOneAndUpdate(
+      { _id: req.params.id, status: 'pending' },
+      { status: decision, adminNote: note, decidedBy: req.admin.name, decidedAt: new Date(), effectiveFrom },
+      { returnDocument: 'after' },
+    )
+    if (!request) throw new HttpError(409, 'This application was already decided')
+
+    let conflicts = []
+    const rider = await Serviceman.findById(request.serviceman)
+    if (decision === 'approved' && rider) {
+      rider.shiftStart = shiftFor(rider) // keep today's shift, switch from tomorrow
+      rider.nextShift = { start: request.toStart, from: effectiveFrom }
+      await rider.save()
+      // Jobs already assigned that fall outside the new shift need another rider.
+      const jobs = await Job.find({ serviceman: rider._id, status: 'assigned', scheduledAt: { $gte: istTime(effectiveFrom) } }).lean()
+      conflicts = jobs
+        .filter((j) => {
+          const start = (j.scheduledAt - istTime(istDate(j.scheduledAt))) / 60_000
+          return start < request.toStart * 60 || start + (j.durationMin ?? 60) > (request.toStart + SHIFT_HOURS) * 60
+        })
+        .map((j) => j.bookingCode ?? j.jobCode)
+    }
+    res.json({ ok: true, conflicts })
+  }),
 )
 
 router.post(
@@ -131,7 +214,7 @@ router.post(
       throw new HttpError(409, 'Wait for the online payment before assigning a rider')
     }
 
-    const { job, serviceman } = await assignJob(booking, servicemanId)
+    const { job, serviceman } = await withLock(`${booking.city}:${booking.date}`, () => assignJob(booking, servicemanId))
     // Booked/assigned -> assigned. The job now shows in the rider's Assigned tab; nothing else is marked done.
     const { booking: updated } = await advanceStage({
       bookingCode: booking.code,

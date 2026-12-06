@@ -11,10 +11,21 @@ export const STAFF_ROLES = Object.freeze({
 });
 
 export const SERVICEMAN_STATUS = Object.freeze({
-  ACTIVE: 'active',
-  INACTIVE: 'inactive',
+  AVAILABLE: 'available',
   ONLEAVE: 'onleave',
 });
+
+// Working day is 9 AM - 9 PM; every rider picks an 8 hour shift inside it (24h clock start hours).
+export const SHIFT_HOURS = 8;
+export const SHIFT_STARTS = Object.freeze([9, 10, 11, 12, 13]);
+export const DEFAULT_SHIFT_START = 9;
+export const SHIFT_REQUEST_STATUS = Object.freeze({ PENDING: 'pending', APPROVED: 'approved', REJECTED: 'rejected' });
+
+// What the rider earns per approved job, by car category.
+export const PAYOUT_BY_CATEGORY = Object.freeze({ hatchback: 150, sedan: 150, suv: 200, muv: 200 });
+export const DEFAULT_PAYOUT = 150;
+// Fixed product (chemicals, consumables) cost the company bears on every completed job.
+export const PRODUCT_COST_PER_JOB = 50;
 
 export const LEAVE_STATUS = Object.freeze({
   SCHEDULED: 'scheduled',

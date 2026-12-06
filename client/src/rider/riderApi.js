@@ -123,7 +123,17 @@ export const riderApi = {
 
   updateMe: (body) => request('/me', { method: 'PATCH', body }),
 
-  setStatus: (status) => request('/me/status', { method: 'PATCH', body: { status } }),
+  dashboard: () => request('/me/dashboard'),
+
+  uploadProfilePhoto: (form) => request('/me/photo', { method: 'PUT', form }),
+
+  removeProfilePhoto: () => request('/me/photo', { method: 'DELETE' }),
+
+  shiftRequests: () => request('/me/shift-requests'),
+
+  requestShift: (body) => post('/me/shift-requests', body),
+
+  withdrawShiftRequest: (id) => request(`/me/shift-requests/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   setLocation: (latitude, longitude) => request('/me/location', { method: 'PATCH', body: { latitude, longitude } }),
 

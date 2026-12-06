@@ -4,6 +4,8 @@ import { LogOut } from 'lucide-react'
 import { GhostButton, PrimaryButton } from '../components/ui'
 import { useRider } from './RiderAuth'
 import { riderApi, storeTokens } from './riderApi'
+import ProfilePhoto from './ProfilePhoto'
+import ShiftTiming from './ShiftTimming'
 import { Card, Field, Notice, inputCls } from './riderUi'
 
 // Each section reports its own result so one failure doesn't hide another's message.
@@ -140,6 +142,8 @@ export default function Profile() {
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-extrabold">Profile</h1>
+      <ProfilePhoto />
+      <ShiftTiming />
       <ProfileForm />
       <EmergencyContact />
       <ChangePassword />

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { LoaderCircle } from 'lucide-react'
 
 export const inputCls =
@@ -68,5 +69,22 @@ export const formatDateTime = (iso) =>
     : '—'
 export const formatDate = (iso) =>
   new Intl.DateTimeFormat('en-IN', { timeZone: IST, day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso))
+
+export const dayName = (iso) =>
+  new Intl.DateTimeFormat('en-IN', { timeZone: IST, weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(iso))
+
+const hour = (h) => `${h % 12 || 12} ${h < 12 || h === 24 ? 'AM' : 'PM'}`
+export const SHIFT_STARTS = [9, 10, 11, 12, 13] // mirrors server/src/config/rider.js
+export const shiftLabel = (start) => `${hour(start)} – ${hour(start + 8)}`
+
+export function Avatar({ src, name, className = 'h-10 w-10' }) {
+  const [broken, setBroken] = useState('')
+  const initials = String(name ?? '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
+  return src && broken !== src ? (
+    <img src={src} alt={name} onError={() => setBroken(src)} className={`shrink-0 rounded-full object-cover ${className}`} />
+  ) : (
+    <span className={`grid shrink-0 place-items-center rounded-full bg-teal-brand/15 font-extrabold text-teal-brand ${className}`}>{initials}</span>
+  )
+}
 
 export const ACTIVE_JOB_STATUSES = ['assigned', 'inProgress', 'rework']

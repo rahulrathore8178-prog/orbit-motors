@@ -111,8 +111,27 @@ export const api = {
 
     assignRider: (code, servicemanId) => request(`/admin/bookings/${encodeURIComponent(code)}/assign`, json('POST', { servicemanId })),
 
+    // company numbers, partners
+    analytics: () => request('/admin/analytics'),
+
+    riders: () => request('/admin/riders'),
+
+    rider: (id) => request(`/admin/riders/${encodeURIComponent(id)}`),
+
+    suspendRider: (id, suspended) => request(`/admin/riders/${encodeURIComponent(id)}/suspend`, json('PATCH', { suspended })),
+
+    work: () => request('/admin/work'),
+
+    leaves: () => request('/admin/leaves'),
+
+    cancelLeave: (id) => request(`/admin/leaves/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
     // riders
-    servicemen: () => request('/admin/servicemen'),
+    bookingRiders: (code) => request(`/admin/bookings/${encodeURIComponent(code)}/riders`),
+
+    shiftRequests: () => request('/admin/shift-requests'),
+
+    decideShift: (id, body) => request(`/admin/shift-requests/${encodeURIComponent(id)}`, json('PATCH', body)),
 
     // services
     services: () => request('/admin/services'),

@@ -4,9 +4,9 @@ import { api } from '../../api'
 import { useCatalog } from '../../catalog'
 import { dayLabel } from '../../dates'
 import ServiceDetails from '../ServiceDetails'
-import { STAGE_FLOW, STAGE_LABEL, STAGE_STYLE } from '../../stages'
+import RiderPicker from './RiderPicker'
+import { STAGE_LABEL, STAGE_STYLE } from '../../stages'
 
-const STATUSES = ['pending', 'confirmed', 'completed', 'cancelled']
 const ACTION_LABEL = { confirmed: 'Confirm', cancelled: 'Cancel' }
 const PAYMENT_LABEL = { paid: 'Paid', refunded: 'Refunded', refund_pending: 'Refund failed' }
 const paymentText = (b) => PAYMENT_LABEL[b.paymentStatus] ?? (b.paymentMethod === 'online' ? 'Awaiting payment' : 'Pay on service')
@@ -23,20 +23,16 @@ function Cell({ label, children }) {
   )
 }
 
-export default function AdminBookings({ onChange }) {
+export default function AdminBookings({ onChange, stage, date = '' }) {
   const { cities, today } = useCatalog()
-  const [filters, setFilters] = useState({ status: '', stage: '', city: '', date: '', q: '' })
+  const [filters, setFilters] = useState({ city: '', date, q: '', stage })
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [busyCode, setBusyCode] = useState('')
-  const [riders, setRiders] = useState([])
   const [openCode, setOpenCode] = useState('')
 
-  useEffect(() => {
-    api.admin.servicemen().then(setRiders).catch(() => setRiders([]))
-  }, [])
   useEffect(() => {
     const t = setTimeout(() => {
       setFilters((f) => ({ ...f, q: search.trim() }))
@@ -81,7 +77,9 @@ export default function AdminBookings({ onChange }) {
     setBusyCode(code)
     try {
       const updated = await action()
-      setData((d) => ({ ...d, items: d.items.map((x) => (x.code === code ? updated : x)) }))
+      // A booking that moved to another stage leaves this tab; the rest are updated in place.
+      const stays = stage.split(',').includes(updated.stage)
+      setData((d) => ({ ...d, total: d.total - (stays ? 0 : 1), items: d.items.flatMap((x) => (x.code !== code ? [x] : stays ? [updated] : [])) }))
       setError('')
       onChange()
     } catch (e) {
@@ -101,14 +99,6 @@ export default function AdminBookings({ onChange }) {
           maxLength={80}
           className={`${selectCls} w-full min-w-0 sm:flex-[2_1_14rem] sm:w-auto`}
         />
-        <select value={filters.status} onChange={setFilter('status')} className={`${selectCls} flex-[1_1_8rem]`} aria-label="Status">
-          <option value="">All statuses</option>
-          {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-        </select>
-        <select value={filters.stage} onChange={setFilter('stage')} className={`${selectCls} flex-[1_1_8rem]`} aria-label="Stage">
-          <option value="">All stages</option>
-          {[...STAGE_FLOW, ['cancelled', 'Cancelled']].map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select>
         <select value={filters.city} onChange={setFilter('city')} className={`${selectCls} flex-[1_1_8rem]`} aria-label="City">
           <option value="">All cities</option>
           {cities.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -151,20 +141,7 @@ export default function AdminBookings({ onChange }) {
               <Cell label="Rider">
                 {b.servicemanName && <p className="font-semibold">{b.servicemanName}</p>}
                 {b.servicemanName && <p className="text-xs text-ink/60">{STAGE_LABEL[b.stage]}</p>}
-                {assignable && (
-                  <select
-                    value=""
-                    disabled={busy}
-                    onChange={(e) => assignRider(b, e.target.value)}
-                    aria-label={`Assign rider to ${b.code}`}
-                    className={`${selectCls} mt-1 w-full max-w-64 py-2 text-xs`}
-                  >
-                    <option value="">{b.servicemanName ? 'Reassign…' : 'Assign rider…'}</option>
-                    {riders.map((r) => (
-                      <option key={r.id} value={r.id}>{r.name} ({r.staffId}){r.busy ? ' – on job' : r.status === 'active' ? '' : ` – ${r.status}`}</option>
-                    ))}
-                  </select>
-                )}
+                {assignable && <RiderPicker booking={b} disabled={busy} onPick={(id) => assignRider(b, id)} />}
                 {!b.servicemanName && !assignable && <span className="text-ink/40">—</span>}
               </Cell>
               <div className="flex flex-wrap gap-2 md:col-span-2 xl:col-span-1 xl:justify-end">
@@ -200,7 +177,7 @@ export default function AdminBookings({ onChange }) {
             </article>
           )
         })}
-        {data && data.items.length === 0 && <p className="px-5 py-10 text-center text-ink/60">No bookings match these filters.</p>}
+        {data && data.items.length === 0 && <p className="px-5 py-10 text-center text-ink/60">Nothing here right now.</p>}
         {!data && !error && <p className="px-5 py-10 text-center text-ink/60">Loading…</p>}
       </div>
 

@@ -31,6 +31,7 @@ const bookingSchema = new mongoose.Schema(
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
     carKey: { type: String, required: true },
     carLabel: { type: String, required: true },
+    carCategory: String,
     serviceKey: { type: String, required: true },
     serviceName: { type: String, required: true },
     duration: { type: Number, required: true },
@@ -68,10 +69,8 @@ const bookingSchema = new mongoose.Schema(
   { timestamps: true },
 )
 
-// One active booking per city/date/slot; cancelled bookings free the slot.
-bookingSchema.index(
-  { city: 1, date: 1, slotId: 1 },
-  { unique: true, partialFilterExpression: { status: { $in: ACTIVE_STATUSES } } },
-)
+// Slot capacity is decided by free riders (see services/availability.js), so a slot can hold several bookings.
+// db.js runs syncIndexes(), which drops the old one-per-slot unique index.
+bookingSchema.index({ city: 1, date: 1 })
 
 export const Booking = mongoose.model('Booking', bookingSchema)

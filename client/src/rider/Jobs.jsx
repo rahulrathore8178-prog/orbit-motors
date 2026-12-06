@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { riderApi } from './riderApi'
 import JobCard from './JobCard'
-import { Card, FullSpinner, Notice } from './riderUi'
+import { Card, FullSpinner, Notice, dayName } from './riderUi'
 
 const TABS = [
   ['assigned', 'Assigned', (j) => j.status === 'assigned'],
@@ -23,7 +23,20 @@ export default function Jobs() {
   }, [])
 
   const filter = TABS.find(([key]) => key === tab)[2]
-  const visible = (jobs ?? []).filter(filter)
+  const history = tab === 'history'
+  const visible = (jobs ?? [])
+    .filter(filter)
+    .sort((a, b) => (new Date(a.scheduledAt) - new Date(b.scheduledAt)) * (history ? -1 : 1))
+
+  // Group by service day so each day reads as a numbered run sheet.
+  const days = new Map()
+  for (const job of visible) {
+    const key = job.scheduledAt ? dayName(job.scheduledAt) : 'Unscheduled'
+    days.set(key, [...(days.get(key) ?? []), job])
+  }
+  const today = dayName(new Date())
+  const tomorrow = dayName(Date.now() + 86_400_000)
+  const heading = (key) => (key === today ? `Today · ${key}` : key === tomorrow ? `Tomorrow · ${key}` : key)
 
   return (
     <div className="space-y-5">
@@ -46,7 +59,15 @@ export default function Jobs() {
       ) : visible.length === 0 ? (
         <Card className="text-center text-sm text-ink/60">Nothing here yet.</Card>
       ) : (
-        <div className="space-y-3">{visible.map((j) => <JobCard key={j._id} job={j} />)}</div>
+        [...days].map(([key, list]) => (
+          <section key={key}>
+            <h2 className="mb-3 flex items-center justify-between text-xs font-bold uppercase tracking-widest text-ink/50">
+              {heading(key)}
+              <span>{list.length} job{list.length === 1 ? '' : 's'}</span>
+            </h2>
+            <div className="space-y-3">{list.map((j, i) => <JobCard key={j._id} job={j} serial={history ? undefined : i + 1} />)}</div>
+          </section>
+        ))
       )}
     </div>
   )

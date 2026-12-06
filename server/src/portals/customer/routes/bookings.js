@@ -15,6 +15,8 @@ import { expireUnpaidBookings, refundBooking } from '../../../shared/services/pa
 import { assertJobNotStarted, cancelJob } from '../../rider/services/dispatchService.js'
 import { loadUser, requireAuth } from '../../../shared/middleware/auth.js'
 import { resolveCatalogVehicle } from '../../../shared/data/vehicles.js'
+import { hasCapacity, loadDay } from '../../../shared/services/availability.js'
+import { withLock } from '../../../shared/utils/lock.js'
 
 const router = Router()
 router.use(loadUser)
@@ -140,8 +142,13 @@ router.post(
 
     const price = Math.round(service.price * vehicle.multiplier)
     await expireUnpaidBookings()
-    try {
-      const booking = await Booking.create({
+    // Checked and created under one lock so two customers can't both get the last free rider.
+    const booking = await withLock(`${input.city}:${input.date}`, async () => {
+      const day = await loadDay(input.city, input.date)
+      if (!hasCapacity(day, slot.minutes, service.duration)) {
+        throw new HttpError(409, 'No rider is free for this service in that slot. Please pick another.')
+      }
+      return Booking.create({
         code: newCode(),
         user: req.user?._id,
         carKey: vehicle.id,
@@ -164,11 +171,8 @@ router.post(
         serviceSnapshot: { includes: service.includes ?? [], riderInstructions: service.riderInstructions ?? [] },
         stageHistory: [{ stage: 'booked', by: 'customer', byName: input.customerName }],
       })
-      res.status(201).json(publicView(booking))
-    } catch (err) {
-      if (err?.code === 11000) throw new HttpError(409, 'That slot was just booked. Please pick another.')
-      throw err
-    }
+    })
+    res.status(201).json(publicView(booking))
   }),
 )
 

@@ -4,7 +4,7 @@ import { riderApi } from './riderApi'
 const IDLE = { status: 'idle', at: null, error: '' }
 const PUSH_EVERY_MS = 60_000 // backend treats positions older than 5 minutes as stale
 
-/** While the rider is active, keeps the server's latest position fresh. */
+/** While a job is running, keeps the server's latest position fresh. */
 export function useLocationSharing(active) {
   const [state, setState] = useState(IDLE)
 
