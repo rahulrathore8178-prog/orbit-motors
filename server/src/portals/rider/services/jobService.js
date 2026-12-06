@@ -6,6 +6,7 @@ import { toPoint } from '../../../shared/models/pointSchema.js';
 import { Serviceman } from '../../../shared/models/Serviceman.js';
 import { HttpError } from '../../../shared/utils/http.js';
 import { advanceJob } from '../../../shared/services/stageServices.js';
+import { istDate } from '../../../shared/utils/shifts.js';
 import { ApiError } from '../utils/ApiError.js';
 import { storage } from './storage/index.js';
 
@@ -14,8 +15,22 @@ const asApiError = (err) => (err instanceof HttpError ? new ApiError(err.status,
 
 const EXTENSIONS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
+// A job can be seen ahead of time but only worked on from its service date.
+const isUpcomingDay = (job) => Boolean(job.scheduledAt) && istDate(job.scheduledAt) > istDate();
+
+const assertDayReached = (job) => {
+  if (isUpcomingDay(job)) {
+    const day = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'short' }).format(job.scheduledAt);
+    throw new ApiError(409, `This job opens on ${day}`);
+  }
+};
+
+/** Order the rider works in: running jobs first, then by appointment time. */
+export const compareQueue = (a, b) =>
+  Number(a.status === JOB_STATUS.ASSIGNED) - Number(b.status === JOB_STATUS.ASSIGNED) || (a.scheduledAt ?? 0) - (b.scheduledAt ?? 0);
+
 // What the frontend receives for a job: the job + a ready-made photo checklist.
-export const serializeJob = (job) => ({ ...job.toJSON(), photoChecklist: job.photoChecklist() });
+export const serializeJob = (job) => ({ ...job.toJSON(), photoChecklist: job.photoChecklist(), locked: isUpcomingDay(job) });
 
 // Every job lookup goes through here, so a serviceman can never touch someone else's job.
 const findOwnedJob = async (jobId, servicemanId) => {
@@ -43,6 +58,8 @@ export const uploadPhoto = async (serviceman, jobId, { phase, side, file, latitu
   if (!UPLOAD_RULES[phase].includes(job.status)) {
     throw new ApiError(409, `Cannot upload ${phase} photos while the job is "${job.status}"`);
   }
+
+  assertDayReached(job);
 
   const { url, fileId } = await storage.upload({
     buffer: file.buffer,
@@ -72,15 +89,16 @@ export const uploadPhoto = async (serviceman, jobId, { phase, side, file, latitu
 export const startJob = async (serviceman, jobId) => {
   const job = await findOwnedJob(jobId, serviceman._id);
   if (job.status !== JOB_STATUS.ASSIGNED) throw new ApiError(409, `Job cannot be started from "${job.status}"`);
+  assertDayReached(job);
   const missing = job.missingSides(PHOTO_PHASE.BEFORE);
   if (missing.length) throw new ApiError(422, 'Upload all 4 "before" photos first', { missing });
 
-  // Atomic claim: only succeeds if he is active AND not already on another job.
+  // Atomic claim: only succeeds if he is not on leave and not already on another job.
   const claimed = await Serviceman.findOneAndUpdate(
-    { _id: serviceman._id, status: SERVICEMAN_STATUS.ACTIVE, currentJob: null },
+    { _id: serviceman._id, status: SERVICEMAN_STATUS.AVAILABLE, currentJob: null },
     { $set: { currentJob: job._id } }
   );
-  if (!claimed) throw new ApiError(409, 'You must be active and have no other job running to start this job');
+  if (!claimed) throw new ApiError(409, 'Finish your current job (or end your leave) before starting this one');
 
   let updated;
   try {

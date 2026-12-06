@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Camera, Check, MapPin, Phone } from 'lucide-react'
-import { PrimaryButton } from '../components/ui'
+import { ArrowLeft, Camera, Check, Lock, MapPin, Phone } from 'lucide-react'
+import { PrimaryButton, inr } from '../components/ui'
 import { riderApi } from './riderApi'
 import { currentPosition } from './useLocationSharing'
-import { Card, FullSpinner, Notice, Spinner, StatusPill, formatDateTime, inputCls } from './riderUi'
+import { Card, FullSpinner, Notice, Spinner, StatusPill, dayName, formatDateTime, inputCls } from './riderUi'
 
 const SIDES = ['front', 'back', 'left', 'right']
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
@@ -159,6 +159,7 @@ export default function JobDetail() {
         <h1 className="mt-3 text-xl font-extrabold">{job.serviceName}</h1>
         <dl className="mt-4 space-y-3 text-sm">
           <div><dt className="text-xs uppercase tracking-wide text-ink/40">When</dt><dd>{formatDateTime(job.scheduledAt)}</dd></div>
+          {job.payout != null && <div><dt className="text-xs uppercase tracking-wide text-ink/40">You earn</dt><dd className="text-lg font-extrabold text-teal-brand">{inr(job.payout)}</dd></div>}
           <div>
             <dt className="text-xs uppercase tracking-wide text-ink/40">Vehicle</dt>
             <dd>{[job.vehicle?.make, job.vehicle?.model, job.vehicle?.color].filter(Boolean).join(' ') || '—'}{job.vehicle?.plateNumber ? ` · ${job.vehicle.plateNumber}` : ''}</dd>
@@ -213,9 +214,19 @@ export default function JobDetail() {
 
       <Notice>{error}</Notice>
 
-      <PhotoSection title="Before photos" phase="before" job={job} editable={job.status === 'assigned'} uploadingKey={uploadingKey} onPick={pickPhoto} />
+      {job.locked && job.status === 'assigned' && (
+        <Card className="flex items-center gap-4">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-teal-brand/10 text-teal-brand"><Lock className="h-5 w-5" /></span>
+          <div>
+            <p className="font-bold">Opens {dayName(job.scheduledAt)}</p>
+            <p className="text-sm text-ink/60">You can review the details now. Photos and Start unlock on the service day.</p>
+          </div>
+        </Card>
+      )}
 
-      {job.status === 'assigned' && (
+      {!(job.locked && job.status === 'assigned') && <PhotoSection title="Before photos" phase="before" job={job} editable={job.status === 'assigned'} uploadingKey={uploadingKey} onPick={pickPhoto} />}
+
+      {job.status === 'assigned' && !job.locked && (
         <PrimaryButton
           onClick={() => window.confirm('Start this job now? This confirms the before photos show the customer\'s car.') && act(() => riderApi.startJob(job._id))()}
           disabled={!beforeDone || busy}
@@ -245,4 +256,4 @@ export default function JobDetail() {
       {job.status === 'cancelled' && <Notice>This job was cancelled because the booking was cancelled.</Notice>}
     </div>
   )
-} 
+}

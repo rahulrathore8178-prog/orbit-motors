@@ -1,29 +1,24 @@
-// src/components/Admin.jsx
+// src/components/admin/Admin.jsx
 import { useCallback, useEffect, useState } from 'react'
-import { PrimaryButton, inr } from '../ui'
+import { House, Tag, Users } from 'lucide-react'
+import { PrimaryButton } from '../ui'
 import { api } from '../../api'
 import { AdminAuthProvider, useAdminAuth } from '../admin/AdminAuthContext'
 import AdminAuthModal from './AdminAuthModal'
-import AdminBookings from './AdminBookings'
+import AdminHome from './AdminHome'
+import AdminPartners from './AdminPartners'
 import AdminServices from './AdminServices'
 
-const TABS = [
-  ['bookings', 'Bookings'],
-  ['services', 'Services & prices'],
+// Top bar on desktop, bottom bar on phones. Same three sections either way.
+const SECTIONS = [
+  ['home', 'Home', House],
+  ['partners', 'Manage partners', Users],
+  ['services', 'Services & prices', Tag],
 ]
-
-function Stat({ label, value }) {
-  return (
-    <div className="glass rounded-2xl px-5 py-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-ink/50">{label}</p>
-      <p className="mt-1 text-2xl font-extrabold text-teal-brand">{value}</p>
-    </div>
-  )
-}
 
 function AdminPanel() {
   const { admin, ready, logout } = useAdminAuth()
-  const [tab, setTab] = useState('bookings')
+  const [section, setSection] = useState('home')
   const [stats, setStats] = useState(null)
   const [modalOpen, setModalOpen] = useState(false)
 
@@ -40,8 +35,10 @@ function AdminPanel() {
     if (ready) setModalOpen(!admin)
   }, [ready, admin])
 
+  const badge = (key) => (key === 'partners' ? stats?.shiftRequests ?? 0 : key === 'home' ? stats?.stages?.booked ?? 0 : 0)
+
   return (
-    <section className="mx-auto min-h-[70vh] max-w-[1280px] px-5 pb-10 pt-32 lg:px-10">
+    <section className="mx-auto min-h-[70vh] max-w-[1280px] px-5 pb-28 pt-28 md:pb-10 md:pt-32 lg:px-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Admin</h1>
         {admin && (
@@ -66,32 +63,46 @@ function AdminPanel() {
         </div>
       ) : (
         <>
-          {stats && (
-            <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              <Stat label="Pending" value={stats.counts.pending} />
-              <Stat label="Confirmed" value={stats.counts.confirmed} />
-              <Stat label="Today" value={stats.today} />
-              <Stat label="Upcoming" value={stats.upcoming} />
-              <Stat label="Completed" value={stats.counts.completed} />
-              <Stat label="Revenue" value={inr(stats.revenue)} />
-            </div>
-          )}
-
-          <div className="no-scrollbar mt-8 flex gap-2 overflow-x-auto border-b border-white/10">
-            {TABS.map(([key, label]) => (
+          <nav aria-label="Admin sections" className="mt-6 hidden gap-1 border-b border-white/10 md:flex">
+            {SECTIONS.map(([key, label, Icon]) => (
               <button
                 key={key}
-                onClick={() => setTab(key)}
-                className={`-mb-px min-h-11 shrink-0 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold transition ${tab === key ? 'border-teal-brand text-teal-brand' : 'border-transparent text-ink/60 hover:text-ink'}`}
+                onClick={() => setSection(key)}
+                aria-current={section === key ? 'page' : undefined}
+                className={`-mb-px flex min-h-12 items-center gap-2.5 border-b-2 px-6 text-sm font-semibold transition ${section === key ? 'border-teal-brand text-teal-brand' : 'border-transparent text-ink/60 hover:text-ink'}`}
               >
+                <Icon className="h-4 w-4" />
                 {label}
+                {badge(key) > 0 && <span className="rounded-full bg-teal-brand px-2 py-0.5 text-xs font-bold text-black">{badge(key)}</span>}
               </button>
             ))}
-          </div>
+          </nav>
 
           <div className="mt-6">
-            {tab === 'bookings' ? <AdminBookings onChange={loadStats} /> : <AdminServices />}
+            {section === 'home' && <AdminHome stats={stats} onChange={loadStats} />}
+            {section === 'partners' && <AdminPartners stats={stats} onChange={loadStats} />}
+            {section === 'services' && <AdminServices />}
           </div>
+
+          <nav aria-label="Admin sections" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-black/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
+            <ul className="mx-auto grid max-w-lg grid-cols-3">
+              {SECTIONS.map(([key, label, Icon]) => (
+                <li key={key}>
+                  <button
+                    onClick={() => { setSection(key); window.scrollTo({ top: 0 }) }}
+                    aria-current={section === key ? 'page' : undefined}
+                    className={`relative flex min-h-16 w-full flex-col items-center justify-center gap-1 text-[0.7rem] font-semibold transition ${section === key ? 'text-teal-brand' : 'text-ink/50'}`}
+                  >
+                    <span className="relative">
+                      <Icon className="h-5 w-5" />
+                      {badge(key) > 0 && <span className="absolute -right-3 -top-2 grid min-w-4 place-items-center rounded-full bg-teal-brand px-1 text-[0.6rem] font-bold text-black">{badge(key)}</span>}
+                    </span>
+                    {key === 'partners' ? 'Partners' : key === 'services' ? 'Services' : label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </nav>
         </>
       )}
 

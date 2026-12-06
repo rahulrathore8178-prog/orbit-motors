@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SERVICEMAN_STATUS } from '../../../config/rider.js';
+import { SHIFT_STARTS } from '../../../config/rider.js';
 import { latitudeSchema, longitudeSchema, phoneSchema } from './common.js';
 
 export const updateProfileSchema = z
@@ -8,8 +8,9 @@ export const updateProfileSchema = z
   })
   .refine((data) => Object.keys(data).length > 0, { message: 'Nothing to update' });
 
-// "onleave" is intentionally missing - it is only set by the leave module.
-export const statusSchema = z.object({ status: z.enum([SERVICEMAN_STATUS.ACTIVE, SERVICEMAN_STATUS.INACTIVE]) });
+export const shiftStartSchema = z.number().int().refine((v) => SHIFT_STARTS.includes(v), 'Choose one of the available shifts');
+
+export const shiftRequestSchema = z.object({ toStart: shiftStartSchema, reason: z.string().trim().max(200).optional() });
 
 export const locationSchema = z.object({ latitude: latitudeSchema, longitude: longitudeSchema });
 

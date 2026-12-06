@@ -4,6 +4,7 @@ import { seedIfEmpty } from './shared/catalog.js'
 import { config } from './config/index.js'
 import { registerNotificationListeners } from './portals/rider/services/notificationService.js'
 import { backfillStages } from './shared/services/stageServices.js'
+import { migrateRiderData } from './shared/services/migrate.js'
 import { runLeaveSweep } from './portals/rider/services/leaveService.js'
 
 try {
@@ -16,6 +17,7 @@ try {
 
 await seedIfEmpty()
 await backfillStages() // bookings made before service stages existed
+await migrateRiderData() // shifts and payouts for older riders and jobs
 
 registerNotificationListeners()
 // Every minute: start leaves whose time has come, finish leaves that ended.

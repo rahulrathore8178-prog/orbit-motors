@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Icon, PrimaryButton, GhostButton } from '../ui'
 import { useCatalog } from '../../catalog'
 import { riderApi, storeTokens } from './riderApi'
+import { SHIFT_STARTS, shiftLabel } from '../../rider/riderUi'
 import { isMobile, logError, sixDigits, tenDigits, toPhone, useCountdown } from './otp'
 
 const EXPERIENCE = [
@@ -15,7 +16,7 @@ const EXPERIENCE = [
 
 const BENEFITS = [
     { icon: 'Star', title: 'Steady earnings', text: 'Get jobs near you and keep what you earn.' },
-    { icon: 'Calendar', title: 'Flexible hours', text: 'Go active when you want, take leave when you need.' },
+    { icon: 'Calendar', title: 'Flexible hours', text: 'Pick your 8 hour shift, take leave when you need.' },
     { icon: 'ShieldCheck', title: 'Backed by Orbit', text: 'We bring the customers, you bring the shine.' },
 ]
 
@@ -27,6 +28,7 @@ const initial = {
     confirm: '',
     city: '',
     experience: '',
+    shiftStart: 9,
     ecName: '',
     ecPhone: '',
     ecRelation: '',
@@ -164,6 +166,7 @@ export default function BecomePartner() {
                 password: f.password,
                 city: f.city,
                 experienceYears: Number(f.experience),
+                shiftStart: f.shiftStart,
                 ...(hasEc && {
                     emergencyContact: {
                         name: f.ecName.trim(),
@@ -358,33 +361,51 @@ export default function BecomePartner() {
                                                 />
                                             </Field>
 
-                                    <div className="grid gap-4 sm:grid-cols-2">
-                                        <Field label="City" icon="MapPin" error={errors.city}>
-                                            <select value={f.city} onChange={set('city')} className={`${inputCls} appearance-none`}>
-                                                <option value="" className="bg-[#121212]">
-                                                    Select city
-                                                </option>
-                                                {cities.map((c) => (
-                                                    <option key={c} value={c} className="bg-[#121212]">
-                                                        {c}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </Field>
+                                            <div className="grid gap-4 sm:grid-cols-2">
+                                                <Field label="City" icon="MapPin" error={errors.city}>
+                                                    <select value={f.city} onChange={set('city')} className={`${inputCls} appearance-none`}>
+                                                        <option value="" className="bg-[#121212]">
+                                                            Select city
+                                                        </option>
+                                                        {cities.map((c) => (
+                                                            <option key={c} value={c} className="bg-[#121212]">
+                                                                {c}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                </Field>
 
-                                        <Field label="Experience" icon="Star" error={errors.experience}>
-                                            <select value={f.experience} onChange={set('experience')} className={`${inputCls} appearance-none`}>
-                                                <option value="" className="bg-[#121212]">
-                                                    Select
-                                                </option>
-                                                {EXPERIENCE.map((o) => (
-                                                    <option key={o.value} value={o.value} className="bg-[#121212]">
-                                                        {o.label}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </Field>
-                                    </div>
+                                                <Field label="Experience" icon="Star" error={errors.experience}>
+                                                    <select value={f.experience} onChange={set('experience')} className={`${inputCls} appearance-none`}>
+                                                        <option value="" className="bg-[#121212]">
+                                                            Select
+                                                        </option>
+                                                        {EXPERIENCE.map((o) => (
+                                                            <option key={o.value} value={o.value} className="bg-[#121212]">
+                                                                {o.label}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                </Field>
+                                            </div>
+
+                                            <fieldset>
+                                                <legend className="mb-1.5 px-1 text-xs font-bold uppercase tracking-widest text-ink/60">Your 8 hour shift</legend>
+                                                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                                                    {SHIFT_STARTS.map((h) => (
+                                                        <button
+                                                            key={h}
+                                                            type="button"
+                                                            aria-pressed={f.shiftStart === h}
+                                                            onClick={() => setF((p) => ({ ...p, shiftStart: h }))}
+                                                            className={`min-h-12 rounded-xl border text-sm font-semibold transition ${f.shiftStart === h ? 'border-teal-brand bg-teal-brand text-black' : 'border-white/10 bg-white/5 hover:border-teal-brand/50'}`}
+                                                        >
+                                                            {shiftLabel(h)}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                                <p className="mt-1.5 px-1 text-xs text-ink/45">You can request a change later from your profile.</p>
+                                            </fieldset>
 
                                             <Field label="Password" icon="ShieldCheck" error={errors.password} hint="At least 8 characters with a letter and a number.">
                                                 <PasswordField
@@ -403,37 +424,37 @@ export default function BecomePartner() {
                                                 />
                                             </Field>
 
-                                        <div className="border-t border-white/10 pt-5">
-                                            <h3 className="text-sm font-bold">
-                                                Emergency contact <span className="font-medium text-ink/45">(optional)</span>
-                                            </h3>
-                                            <div className="mt-4 space-y-4">
-                                                <Field label="Contact name" icon="User" error={errors.ecName}>
-                                                    <input value={f.ecName} onChange={set('ecName')} placeholder="Name" className={inputCls} />
-                                                </Field>
-                                                <div className="grid gap-4 sm:grid-cols-2">
-                                                    <Field label="Contact number" error={errors.ecPhone}>
-                                                        <span className="text-[0.95rem] font-semibold text-ink/70">+91</span>
-                                                        <span className="h-5 w-px bg-white/15" />
-                                                        <input
-                                                            value={f.ecPhone}
-                                                            onChange={set('ecPhone', digits)}
-                                                            inputMode="numeric"
-                                                            placeholder="10-digit number"
-                                                            className={inputCls}
-                                                        />
+                                            <div className="border-t border-white/10 pt-5">
+                                                <h3 className="text-sm font-bold">
+                                                    Emergency contact <span className="font-medium text-ink/45">(optional)</span>
+                                                </h3>
+                                                <div className="mt-4 space-y-4">
+                                                    <Field label="Contact name" icon="User" error={errors.ecName}>
+                                                        <input value={f.ecName} onChange={set('ecName')} placeholder="Name" className={inputCls} />
                                                     </Field>
-                                                    <Field label="Relation">
-                                                        <input
-                                                            value={f.ecRelation}
-                                                            onChange={set('ecRelation')}
-                                                            placeholder="e.g. Brother"
-                                                            className={inputCls}
-                                                        />
-                                                    </Field>
+                                                    <div className="grid gap-4 sm:grid-cols-2">
+                                                        <Field label="Contact number" error={errors.ecPhone}>
+                                                            <span className="text-[0.95rem] font-semibold text-ink/70">+91</span>
+                                                            <span className="h-5 w-px bg-white/15" />
+                                                            <input
+                                                                value={f.ecPhone}
+                                                                onChange={set('ecPhone', digits)}
+                                                                inputMode="numeric"
+                                                                placeholder="10-digit number"
+                                                                className={inputCls}
+                                                            />
+                                                        </Field>
+                                                        <Field label="Relation">
+                                                            <input
+                                                                value={f.ecRelation}
+                                                                onChange={set('ecRelation')}
+                                                                placeholder="e.g. Brother"
+                                                                className={inputCls}
+                                                            />
+                                                        </Field>
+                                                    </div>
                                                 </div>
                                             </div>
-                                        </div>
                                         </>
                                     )}
                                 </div>

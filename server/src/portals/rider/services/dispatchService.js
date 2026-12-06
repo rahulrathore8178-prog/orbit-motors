@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
-import { SLOTS } from '../../../config/index.js';
 import { JOB_STATUS } from '../../../config/rider.js';
+import { blockReason, loadDay, slotMinutes } from '../../../shared/services/availability.js';
+import { istTime, payoutFor, shiftFor, shiftLabel } from '../../../shared/utils/shifts.js';
 import { Job } from '../../../shared/models/Job.js';
 import { Serviceman } from '../../../shared/models/Serviceman.js';
 import { HttpError } from '../../../shared/utils/http.js';
@@ -8,24 +9,27 @@ import { generateJobCode } from '../utils/idGenerator.js';
 
 // Used by the admin and customer portals to hand bookings to riders and to withdraw them.
 
-const IST_OFFSET = '+05:30';
 const STARTED = { $nin: [JOB_STATUS.ASSIGNED, JOB_STATUS.CANCELLED] };
 
-const scheduledAt = (booking) => {
-  const slot = SLOTS.find((s) => s.id === booking.slotId);
-  return new Date(new Date(`${booking.date}T00:00:00${IST_OFFSET}`).getTime() + (slot?.minutes ?? 0) * 60_000);
+const workOf = (booking) => {
+  const start = slotMinutes(booking.slotId);
+  return { start, end: start + booking.duration };
 };
 
-export async function listServicemen() {
-  const people = await Serviceman.find({ isSuspended: { $ne: true } }, 'staffId name phone status currentJob').sort({ name: 1 }).lean();
-  return people.map((p) => ({
-    id: String(p._id),
-    staffId: p.staffId,
-    name: p.name,
-    phone: p.phone,
-    status: p.status,
-    busy: Boolean(p.currentJob),
-  }));
+/** Riders in the booking's city, each marked free or with the reason they can't take it. Free riders first. */
+export async function ridersForBooking(booking) {
+  const day = await loadDay(booking.city, booking.date, { ignoreCode: booking.code });
+  const work = workOf(booking);
+  return day.riders
+    .map((r) => ({
+      id: String(r._id),
+      staffId: r.staffId,
+      name: r.name,
+      shift: shiftLabel(shiftFor(r, booking.date)),
+      jobsThatDay: day.busy.get(String(r._id)).length,
+      reason: blockReason(day, r, work),
+    }))
+    .sort((a, b) => Boolean(a.reason) - Boolean(b.reason) || a.jobsThatDay - b.jobsThatDay);
 }
 
 /** Creates the rider's job for a booking, or moves it to another rider while it is still unstarted. */
@@ -34,11 +38,15 @@ export async function assignJob(booking, servicemanId) {
   const serviceman = await Serviceman.findOne({ _id: servicemanId, isSuspended: { $ne: true } });
   if (!serviceman) throw new HttpError(404, 'Rider not found');
 
+  const option = (await ridersForBooking(booking)).find((r) => r.id === String(serviceman._id));
+  if (!option) throw new HttpError(409, `${serviceman.name} does not work in ${booking.city}`);
+  if (option.reason) throw new HttpError(409, `${serviceman.name} can't take this slot: ${option.reason.toLowerCase()}`);
+
   const existing = await Job.findOne({ bookingCode: booking.code });
   if (existing) {
     const moved = await Job.findOneAndUpdate(
       { _id: existing._id, status: JOB_STATUS.ASSIGNED },
-      { serviceman: serviceman._id },
+      { serviceman: serviceman._id, payout: existing.payout ?? payoutFor(booking.carCategory) },
       { returnDocument: 'after' }
     );
     if (!moved) throw new HttpError(409, 'This job has already started and cannot be reassigned');
@@ -51,13 +59,15 @@ export async function assignJob(booking, servicemanId) {
       bookingCode: booking.code,
       serviceman: serviceman._id,
       customer: { name: booking.customerName, phone: booking.phone },
-      vehicle: { model: booking.carLabel },
+      vehicle: { model: booking.carLabel, vehicleType: booking.carCategory },
+      payout: payoutFor(booking.carCategory),
+      durationMin: booking.duration,
       serviceName: booking.serviceName,
       serviceSnapshot: {
         includes: [...(booking.serviceSnapshot?.includes ?? [])],
         riderInstructions: [...(booking.serviceSnapshot?.riderInstructions ?? [])],
       },
-      scheduledAt: scheduledAt(booking),
+      scheduledAt: istTime(booking.date, slotMinutes(booking.slotId)),
       serviceLocation: { address: `${booking.address}, ${booking.city}` },
     });
     return { job, serviceman };

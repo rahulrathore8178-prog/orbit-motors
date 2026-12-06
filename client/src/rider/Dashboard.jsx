@@ -1,127 +1,136 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useOutletContext } from 'react-router-dom'
-import { CalendarOff, Navigation, Power } from 'lucide-react'
-import { PrimaryButton, GhostButton } from '../components/ui'
+import { Link } from 'react-router-dom'
+import { CalendarCheck, CalendarClock, CheckCircle2, Clock, Hourglass, IndianRupee, TrendingUp, Wallet } from 'lucide-react'
+import { inr } from '../components/ui'
 import { useRider } from './RiderAuth'
 import { riderApi } from './riderApi'
+import GrowthChart from './GrowthChart'
 import JobCard from './JobCard'
-import { ACTIVE_JOB_STATUSES, Card, Notice, Spinner, formatDate } from './riderUi'
+import { Avatar, Card, FullSpinner, Notice, formatDate } from './riderUi'
 
-const STATUS_COPY = {
-  'active-offJob': ['Active', 'You are visible for new jobs.', 'bg-emerald-400/15 text-emerald-300'],
-  'active-onJob': ['On a job', 'Finish your current job to go inactive.', 'bg-sky-400/15 text-sky-300'],
-  inactive: ['Inactive', 'Go active to start receiving jobs.', 'bg-white/10 text-ink/70'],
-  onleave: ['On leave', '', 'bg-amber-400/15 text-amber-300'],
+const REFRESH_MS = 30_000
+
+function Tile({ icon: Icon, label, value, hint, highlight }) {
+  return (
+    <div className={`min-w-0 rounded-3xl p-4 ${highlight ? 'bg-gradient-to-br from-[#ffe066] to-teal-brand text-black shadow-[0_18px_40px_-18px_rgba(250,204,21,0.8)]' : 'glass-strong'}`}>
+      <p className={`flex items-center gap-2 text-xs font-semibold uppercase tracking-wide ${highlight ? 'text-black/70' : 'text-ink/50'}`}>
+        <Icon className={`h-4 w-4 shrink-0 ${highlight ? '' : 'text-teal-brand'}`} />
+        {label}
+      </p>
+      <p className="mt-2 truncate text-2xl font-extrabold tabular-nums">{value}</p>
+      {hint && <p className={`mt-0.5 text-xs ${highlight ? 'text-black/60' : 'text-ink/45'}`}>{hint}</p>}
+    </div>
+  )
 }
 
-const JOBS_REFRESH_MS = 30_000
+const Heading = ({ children }) => <h2 className="mb-3 text-lg font-bold">{children}</h2>
 
 export default function Dashboard() {
-  const { serviceman, setServiceman, refresh } = useRider()
-  const { location } = useOutletContext()
-  const [jobs, setJobs] = useState(null)
+  const { serviceman, refresh } = useRider()
+  const [data, setData] = useState(null)
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
 
-  const loadJobs = useCallback(async () => {
+  const load = useCallback(async () => {
+    refresh().catch(() => { })
     try {
-      const d = await riderApi.jobs()
-      setJobs(d.jobs)
+      setData(await riderApi.dashboard())
       setError('')
     } catch (err) {
       setError(err.message)
     }
-  }, [])
+  }, [refresh])
 
   useEffect(() => {
-    loadJobs()
-    refresh().catch(() => {})
-    const timer = setInterval(() => {
-      loadJobs()
-      refresh().catch(() => {})
-    }, JOBS_REFRESH_MS)
+    load()
+    const timer = setInterval(load, REFRESH_MS)
     return () => clearInterval(timer)
-  }, [loadJobs, refresh])
+  }, [load])
 
-  const display = serviceman.displayStatus
-  const [label, hint, tone] = STATUS_COPY[display] ?? STATUS_COPY.inactive
-  const isActive = serviceman.status === 'active'
-  const onLeave = display === 'onleave'
-
-  const toggle = async () => {
-    setBusy(true)
-    setError('')
-    try {
-      const d = await riderApi.setStatus(isActive ? 'inactive' : 'active')
-      setServiceman(d.serviceman)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const upcoming = (jobs ?? []).filter((j) => ACTIVE_JOB_STATUSES.includes(j.status))
+  const { earnings, counts, split, series, nextJob } = data ?? {}
+  const leave = serviceman.displayStatus === 'onleave' ? serviceman.currentLeave : null
 
   return (
-    <div className="space-y-5">
-      <div>
-        <p className="text-sm text-ink/60">Hello,</p>
-        <h1 className="text-2xl font-extrabold">{serviceman.name}</h1>
+    <div className="space-y-6">
+      <div className="flex items-center gap-4">
+        <Link to="/rider/profile" aria-label="Your profile">
+          <Avatar src={serviceman.photoUrl} name={serviceman.name} className="h-14 w-14 text-lg" />
+        </Link>
+        <div className="min-w-0">
+          <p className="text-sm text-ink/60">Hello,</p>
+          <h1 className="truncate text-2xl font-extrabold">{serviceman.name}</h1>
+          <p className="mt-0.5 flex items-center gap-1.5 text-xs text-ink/50"><Clock className="h-3.5 w-3.5" />Shift {serviceman.shiftLabel}</p>
+        </div>
       </div>
 
-      <Card>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1 basis-48">
-            <span className={`rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide ${tone}`}>{label}</span>
-            <p className="mt-3 text-sm text-ink/70">
-              {onLeave && serviceman.currentLeave
-                ? `${serviceman.currentLeave.reason} · until ${formatDate(serviceman.currentLeave.endDate)}`
-                : hint}
-            </p>
-          </div>
-          {onLeave ? (
-            <Link to="/rider/leaves" className="shrink-0">
-              <GhostButton className="min-h-11 px-4 py-2.5 text-sm"><CalendarOff className="h-4 w-4" />Manage leave</GhostButton>
-            </Link>
-          ) : isActive ? (
-            <GhostButton onClick={toggle} disabled={busy || display === 'active-onJob'} className="min-h-11 shrink-0 px-4 py-2.5 text-sm disabled:opacity-40">
-              <Power className="h-4 w-4" />Go inactive
-            </GhostButton>
-          ) : (
-            <PrimaryButton onClick={toggle} disabled={busy} className="min-h-11 shrink-0 px-5 py-2.5 text-sm">
-              <Power className="h-4 w-4" />Go active
-            </PrimaryButton>
-          )}
-        </div>
-
-        {isActive && (
-          <p className={`mt-4 flex items-center gap-2 text-xs ${location.status === 'error' ? 'text-red-300' : 'text-ink/50'}`}>
-            <Navigation className="h-3.5 w-3.5" />
-            {location.status === 'sharing'
-              ? `Sharing location · updated ${location.at.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`
-              : location.status === 'error'
-                ? location.error
-                : 'Getting your location…'}
-          </p>
-        )}
-      </Card>
-
+      {leave && (
+        <Notice kind="success">
+          You are on leave until {formatDate(leave.endDate)}. <Link to="/rider/leaves" className="font-bold underline">Manage leave</Link>
+        </Notice>
+      )}
       <Notice>{error}</Notice>
 
-      <section>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-bold">Your jobs</h2>
-          <Link to="/rider/jobs" className="text-sm font-semibold text-teal-brand">View all</Link>
-        </div>
-        {jobs === null && !error ? (
-          <div className="grid place-items-center py-10 text-teal-brand"><Spinner className="h-6 w-6" /></div>
-        ) : upcoming.length === 0 ? (
-          <Card className="text-center text-sm text-ink/60">No jobs assigned right now. New jobs appear here automatically.</Card>
-        ) : (
-          <div className="space-y-3">{upcoming.map((j) => <JobCard key={j._id} job={j} />)}</div>
-        )}
-      </section>
+      {!data ? (
+        !error && <FullSpinner />
+      ) : (
+        <>
+          <GrowthChart series={series} />
+
+          <section>
+            <Heading>Earnings</Heading>
+            <div className="grid grid-cols-2 gap-3">
+              <Tile highlight icon={IndianRupee} label="Today" value={inr(earnings.today)} hint="Approved jobs" />
+              <Tile icon={TrendingUp} label="Last 7 days" value={inr(earnings.week)} />
+              <Tile icon={CalendarCheck} label="This month" value={inr(earnings.month)} />
+              <Tile icon={Wallet} label="All time" value={inr(earnings.lifetime)} />
+            </div>
+          </section>
+
+          <section>
+            <Heading>Your work</Heading>
+            <div className="grid grid-cols-2 gap-3">
+              <Tile icon={Clock} label="Today" value={counts.today} hint="jobs to do" />
+              <Tile icon={CalendarClock} label="Tomorrow" value={counts.tomorrow} hint="jobs booked" />
+              <Tile icon={CheckCircle2} label="Completed" value={counts.completed} hint="all time" />
+              <Tile icon={Hourglass} label="In review" value={inr(earnings.pending)} hint={`${counts.awaiting} awaiting approval`} />
+            </div>
+          </section>
+
+          <Card>
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="font-bold">Pay per job</h2>
+              <p className="text-xs text-ink/50">{inr(earnings.scheduled)} lined up</p>
+            </div>
+            <dl className="mt-3 divide-y divide-white/10 text-sm">
+              {[
+                ['Hatchback & sedan', 150, split.small],
+                ['SUV & MUV', 200, split.large],
+              ].map(([name, rate, done]) => (
+                <div key={name} className="flex items-center justify-between gap-3 py-3">
+                  <dt>
+                    <p className="font-semibold">{name}</p>
+                    <p className="text-xs text-ink/50">{done.jobs} done · {inr(done.earnings)} earned</p>
+                  </dt>
+                  <dd className="rounded-full bg-teal-brand/10 px-3 py-1 font-bold text-teal-brand">{inr(rate)}</dd>
+                </div>
+              ))}
+            </dl>
+          </Card>
+
+          <section>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-lg font-bold">Next job</h2>
+              <Link to="/rider/jobs" className="inline-flex min-h-10 items-center text-sm font-semibold text-teal-brand">
+                View all{counts.upcoming > 1 ? ` (${counts.upcoming})` : ''}
+              </Link>
+            </div>
+            {nextJob ? (
+              <JobCard job={nextJob} />
+            ) : (
+              <Card className="text-center text-sm text-ink/60">No upcoming jobs. New assignments appear here automatically.</Card>
+            )}
+          </section>
+        </>
+      )}
     </div>
   )
 }

@@ -42,6 +42,8 @@ const jobSchema = new Schema(
       riderInstructions: { type: [String], default: [] },
     },
     scheduledAt: Date,
+    durationMin: Number,
+    payout: Number, // what the rider earns for this job
     serviceLocation: { address: String, point: { type: pointSchema, default: undefined } },
 
     status: { type: String, enum: Object.values(JOB_STATUS), default: JOB_STATUS.ASSIGNED, index: true },

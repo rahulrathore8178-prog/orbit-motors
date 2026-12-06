@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { CITIES } from '../../../config/index.js';
 import { passwordSchema, phoneSchema } from './common.js';
-import { emergencyContactSchema } from './profileValidators.js';
+import { emergencyContactSchema, shiftStartSchema } from './profileValidators.js';
 
 const code = z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit OTP');
 
@@ -19,6 +19,7 @@ export const registerSchema = z.object({
   city: z.enum(CITIES, { error: 'Select a valid city' }),
   experienceYears: z.number().int().min(0).max(60),
   emergencyContact: emergencyContactSchema.optional(),
+  shiftStart: shiftStartSchema.default(9),
 });
 
 export const loginSchema = z.object({

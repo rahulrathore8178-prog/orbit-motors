@@ -1,11 +1,12 @@
 import mongoose from 'mongoose';
 import {
-  LOCATION_STALE_MS,
-  SERVICE_RADIUS_METERS,
+  DEFAULT_SHIFT_START,
   SERVICEMAN_STATUS,
+  SHIFT_STARTS,
   STAFF_ROLES,
 } from '../../config/rider.js';
 import { pointSchema } from './pointSchema.js';
+import { shiftFor, shiftLabel } from '../utils/shifts.js';
 
 const { Schema } = mongoose;
 
@@ -56,7 +57,11 @@ const servicemanSchema = new Schema(
     passwordHash: { type: String, select: false },
     passwordSet: { type: Boolean, default: false },
 
-    status: { type: String, enum: Object.values(SERVICEMAN_STATUS), default: SERVICEMAN_STATUS.INACTIVE, index: true },
+    status: { type: String, enum: Object.values(SERVICEMAN_STATUS), default: SERVICEMAN_STATUS.AVAILABLE, index: true },
+    shiftStart: { type: Number, enum: SHIFT_STARTS, default: DEFAULT_SHIFT_START },
+    // An approved change waiting for (or past) its effective date. Read it through shiftFor().
+    nextShift: { start: { type: Number, enum: SHIFT_STARTS }, from: String },
+    photo: { url: String, fileId: String },
     currentLeave: currentLeaveSchema,
     currentJob: { type: Schema.Types.ObjectId, ref: 'Job', default: null },
 
@@ -77,6 +82,11 @@ const servicemanSchema = new Schema(
       virtuals: true,
       transform: (doc, ret) => {
         delete ret.passwordHash;
+        ret.photoUrl = ret.photo?.url ?? null;
+        delete ret.photo;
+        ret.shiftStart = shiftFor(doc);
+        ret.shiftLabel = shiftLabel(ret.shiftStart);
+        delete ret.nextShift;
         delete ret.sessions;
         delete ret.__v;
         return ret;
@@ -87,33 +97,15 @@ const servicemanSchema = new Schema(
 
 servicemanSchema.index({ location: '2dsphere' });
 
-// What the frontend shows: active-onJob | active-offJob | inactive | onleave
+// What the frontend shows: onJob | available | onleave
 servicemanSchema.virtual('displayStatus').get(function displayStatus() {
   if (this.status === SERVICEMAN_STATUS.ONLEAVE) return 'onleave';
-  if (this.status === SERVICEMAN_STATUS.INACTIVE) return 'inactive';
-  return this.currentJob ? 'active-onJob' : 'active-offJob';
+  return this.currentJob ? 'onJob' : 'available';
 });
 
-// Customers get name only - never staffId or phone.
+// Customers get name and photo only - never staffId or phone.
 servicemanSchema.methods.toPublicProfile = function toPublicProfile() {
-  return { id: this._id, name: this.name };
+  return { id: this._id, name: this.name, photoUrl: this.photo?.url ?? null };
 };
 
-// For the customer booking side: free servicemen within 5 km, sorted nearest first.
-servicemanSchema.statics.findNearbyAvailable = function findNearbyAvailable({
-  latitude,
-  longitude,
-  maxDistance = SERVICE_RADIUS_METERS,
-}) {
-  return this.find({
-    status: SERVICEMAN_STATUS.ACTIVE,
-    currentJob: null,
-    isSuspended: false,
-    locationUpdatedAt: { $gte: new Date(Date.now() - LOCATION_STALE_MS) },
-    location: {
-      $nearSphere: { $geometry: { type: 'Point', coordinates: [longitude, latitude] }, $maxDistance: maxDistance },
-    },
-  });
-};
-
-export const Serviceman = mongoose.model('Serviceman', servicemanSchema);
+export const Serviceman = mongoose.model('Serviceman', servicemanSchema); 

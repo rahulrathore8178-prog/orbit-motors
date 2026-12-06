@@ -70,7 +70,7 @@ export const verifyRegistrationOtp = async ({ phone, code }) => {
 
 // ---------- Registration (after OTP) ----------
 
-export const register = async ({ verificationToken, name, password, city, experienceYears, emergencyContact, device }) => {
+export const register = async ({ verificationToken, name, password, city, experienceYears, emergencyContact, shiftStart, device }) => {
   let phone;
   try {
     phone = verifyPhoneToken(verificationToken).sub; // phone comes from the verified token, never from the body
@@ -90,6 +90,7 @@ export const register = async ({ verificationToken, name, password, city, experi
     passwordSet: true,
     city,
     experienceYears,
+    shiftStart,
     ...(emergencyContact && { emergencyContact }),
   });
   const tokens = await issueTokens(serviceman, device);
