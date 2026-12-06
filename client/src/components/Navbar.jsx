@@ -256,7 +256,7 @@ export default function Navbar({ city, setCity }) {
           className={`glass-strong mx-4 mt-2 max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain rounded-3xl p-5 ${bp.menu}`}
         >
           {/* Native picker: the best city selector on iOS */}
-          <label className="mb-2 flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-3">
+          {/* <label className="mb-2 flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-3">
             <Icon name="MapPin" className="h-5 w-5 shrink-0 text-teal-brand" />
             <select
               value={city}
@@ -270,7 +270,7 @@ export default function Navbar({ city, setCity }) {
               ))}
             </select>
             <Icon name="ChevronDown" className="h-4 w-4 shrink-0" />
-          </label>
+          </label> */}
 
           <div className="flex flex-col gap-1">
             {LINKS.map((l) => (
@@ -296,6 +296,9 @@ export default function Navbar({ city, setCity }) {
             </Link>
             <Link to="/rider/login" onClick={() => setOpen(false)} className="rounded-xl px-3 py-3 font-medium hover:bg-teal-brand/10">
               Partner login
+            </Link>
+            <Link to="/admin" onClick={() => setOpen(false)} className="rounded-xl px-3 py-3 font-medium hover:bg-teal-brand/10">
+              Admin login
             </Link>
             {user ? (
               <>
