@@ -6,7 +6,9 @@ export class ApiError extends Error {
   }
 }
 
-export const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
+// Production requests stay on the frontend origin and are proxied by Vercel,
+// so auth cookies are first-party instead of third-party Render cookies.
+export const API_BASE = (import.meta.env.DEV ? import.meta.env.VITE_API_URL || '' : '').replace(/\/+$/, '')
 
 async function request(path, options = {}) {
   let res
