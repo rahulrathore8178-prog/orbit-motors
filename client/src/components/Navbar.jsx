@@ -31,7 +31,8 @@ export default function Navbar({ city, setCity }) {
   const onHome = pathname === '/' || isCustomer
   const LINKS = isCustomer ? CUSTOMER_LINKS : LANDING_LINKS
   const base = isCustomer ? '/home' : '/'
-  const ctaHref = isCustomer ? '#services' : '#booking'
+  // Guests must sign in before booking; signed-in customers book from their home page.
+  const ctaTo = user ? '/home#services' : '/login'
 
   // The landing nav has 5 links, so it needs more width before it can leave the burger menu
   // (this is what keeps iPad portrait/landscape from overflowing). Full class strings so Tailwind sees them.
@@ -234,11 +235,11 @@ export default function Navbar({ city, setCity }) {
               Sign in
             </Link>
           )}
-          <Anchor onHome={onHome} base={base} href={ctaHref}>
+          <Link to={ctaTo}>
             <PrimaryButton className="!px-5 !py-2.5 text-sm">
               Book a wash <Icon name="ArrowRight" className="h-4 w-4" />
             </PrimaryButton>
-          </Anchor>
+          </Link>
         </div>
 
         <button
@@ -335,11 +336,11 @@ export default function Navbar({ city, setCity }) {
               </Link>
             )}
           </div>
-          <Anchor onHome={onHome} base={base} href={ctaHref} onClick={() => setOpen(false)}>
+          <Link to={ctaTo} onClick={() => setOpen(false)}>
             <PrimaryButton className="mt-3 w-full">
               Book a wash <Icon name="ArrowRight" className="h-4 w-4" />
             </PrimaryButton>
-          </Anchor>
+          </Link>
         </div>
       )}
     </header>

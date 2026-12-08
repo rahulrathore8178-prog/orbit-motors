@@ -196,7 +196,7 @@ export default function MyBookings() {
           {bookings?.length === 0 && (
             <div className="glass-strong rounded-3xl p-10 text-center">
               <p className="text-ink/70">You haven't booked a wash yet.</p>
-              <Link to="/#booking"><PrimaryButton className="mt-6">Book your first wash</PrimaryButton></Link>
+              <Link to="/home#services"><PrimaryButton className="mt-6">Book your first wash</PrimaryButton></Link>
             </div>
           )}
           {bookings?.map((b) => <BookingCard key={b.code} b={b} today={today} onCancel={cancel} onUpdated={replace} />)}

@@ -8,7 +8,7 @@ import Hero from './components/Hero'
 import Services from './components/Services'
 import { StepsStrip, TrustStrip } from './components/Strips'
 import HowItWorks from './components/HowItWorks'
-import Booking from './components/Booking'
+import BookingGate from './components/BookingGate'
 import MyBookings from './components/MyBookings'
 import Admin from './components/admin/Admin'
 import { Reviews, Banner, Footer } from './components/Footer'
@@ -104,7 +104,7 @@ function Site({ catalog }) {
                   <StepsStrip />
                   <TrustStrip />
                   <HowItWorks />
-                  <Booking booking={booking} update={update} reset={reset} city={city} />
+                  <BookingGate   />
                   <Reviews />
                   <Banner />
                 </main>
