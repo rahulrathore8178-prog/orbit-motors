@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { Icon, PrimaryButton } from '../ui'
 import { api } from '../../api'
 import { useAuth } from '../../auth'
@@ -7,6 +7,7 @@ import { useCatalog } from '../../catalog'
 import { AuthShell, Field, inputCls, plateKey } from './Fields'
 import CarPicker from './CarPicker'
 import AddressForm from './AddressForm'
+import { GoogleButton, useGoogleStart } from './Login'
 
 const STEPS = ['About you', 'Your car', 'Your address']
 
@@ -17,6 +18,7 @@ const POINTS = [
 ]
 
 const PLATE_OK = /^[A-Z0-9]{6,11}$/
+const PHONE_OK = /^[6-9]\d{9}$/
 
 function Stepper({ step }) {
     return (
@@ -48,11 +50,12 @@ export default function Register() {
     const { cities } = useCatalog()
     const navigate = useNavigate()
 
-    const [phone, setPhone] = useState(null) // the number verified on the login page, e.g. +919876543210
-    const [verificationStatus, setVerificationStatus] = useState('checking')
-    const [verificationError, setVerificationError] = useState('')
+    const { busy: googleBusy, start: startGoogle } = useGoogleStart()
+    const [status, setStatus] = useState('checking') // 'checking' | 'google' | 'none' | 'error'
+    const [statusError, setStatusError] = useState('')
     const [statusRetry, setStatusRetry] = useState(0)
-    const [googleEmail, setGoogleEmail] = useState('') // set when the customer came from "Continue with Google"
+    const [googleEmail, setGoogleEmail] = useState('') // the verified Google address from the sign-in
+    const [phone, setPhone] = useState('') // 10 digits, no +91
     const [step, setStep] = useState(0)
     const [name, setName] = useState('')
     const [car, setCar] = useState({ brandId: '', modelId: '', label: '', nickname: '', plate: '' })
@@ -62,7 +65,7 @@ export default function Register() {
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState('')
 
-    // Registration requires OTP verification, but keep this route usable before verification too.
+    // A new customer arrives here from Google. Without a Google sign-in there is nothing to register.
     useEffect(() => {
         let off = false
         api
@@ -72,18 +75,15 @@ export default function Register() {
                 if (r.google) {
                     setGoogleEmail(r.google.email)
                     setName((n) => n || r.google.name || '')
-                }
-                if (r.phone) {
-                    setPhone(r.phone)
-                    setVerificationStatus('verified')
+                    setStatus('google')
                 } else {
-                    setVerificationStatus('unverified')
+                    setStatus('none')
                 }
             })
             .catch((e) => {
                 if (off) return
-                setVerificationError(e.message)
-                setVerificationStatus('error')
+                setStatusError(e.message)
+                setStatus('error')
             })
         return () => { off = true }
     }, [statusRetry])
@@ -92,7 +92,7 @@ export default function Register() {
     const patchAddress = (patch) => setAddress((a) => ({ ...a, ...patch }))
 
     const valid = [
-        name.trim().length >= 2,
+        name.trim().length >= 2 && PHONE_OK.test(phone),
         Boolean(car.brandId && car.modelId) && PLATE_OK.test(plateKey(car.plate)),
         Boolean(address.label.trim() && address.house.trim() && address.street.trim().length >= 2 && /^[1-9]\d{5}$/.test(address.pincode) && address.city),
     ]
@@ -113,6 +113,7 @@ export default function Register() {
         try {
             await register({
                 name: name.trim(),
+                phone,
                 car: { brandId: car.brandId, modelId: car.modelId, nickname: car.nickname.trim(), plate: plateKey(car.plate) },
                 address: {
                     label: address.label.trim(),
@@ -135,48 +136,40 @@ export default function Register() {
         }
     }
 
-    if (verificationStatus !== 'verified') {
+    if (status !== 'google') {
         return (
             <AuthShell
                 title="Let's set up your garage."
-                text="Verify your mobile number first. Once verified, you can finish creating your account here."
+                text="Continue with Google first, then finish creating your account here in three quick steps."
                 points={POINTS}
             >
                 <div className="glass-strong rounded-3xl p-6 sm:p-8">
                     <h2 className="text-2xl font-extrabold">
-                        {verificationStatus === 'checking'
-                            ? 'Checking phone verification…'
-                            : verificationStatus === 'error'
-                                ? 'Could not check verification'
-                                : 'Verify your phone first'}
+                        {status === 'checking' ? 'One moment…' : status === 'error' ? 'Something went wrong' : 'Continue with Google'}
                     </h2>
                     <p className="mt-2 text-sm text-ink/60">
-                        {verificationStatus === 'unverified'
-                            ? googleEmail
-                                ? `You are signed in with Google as ${googleEmail}. Verify your mobile number to finish creating your account.`
-                                : 'Sign in with your mobile number and one-time code. New accounts will return here automatically.'
-                            : verificationStatus === 'error'
-                                ? verificationError
-                                : 'Please wait a moment.'}
+                        {status === 'error'
+                            ? statusError
+                            : status === 'checking'
+                                ? 'Getting things ready.'
+                                : 'Sign in with Google to create your account. It only takes a moment.'}
                     </p>
-                    {verificationStatus !== 'checking' && (
-                        <div className="mt-6 flex flex-wrap items-center gap-4">
-                            <Link to="/login" className="font-semibold text-teal-brand hover:underline">
-                                Go to phone verification
-                            </Link>
-                            {verificationStatus === 'error' && (
-                                <button
-                                    onClick={() => {
-                                        setVerificationStatus('checking')
-                                        setVerificationError('')
-                                        setStatusRetry((retry) => retry + 1)
-                                    }}
-                                    className="font-semibold text-ink/70 hover:text-teal-brand"
-                                >
-                                    Try again
-                                </button>
-                            )}
+                    {status === 'none' && (
+                        <div className="mt-6">
+                            <GoogleButton onClick={startGoogle} busy={googleBusy} />
                         </div>
+                    )}
+                    {status === 'error' && (
+                        <button
+                            onClick={() => {
+                                setStatus('checking')
+                                setStatusError('')
+                                setStatusRetry((n) => n + 1)
+                            }}
+                            className="mt-6 font-semibold text-teal-brand hover:underline"
+                        >
+                            Try again
+                        </button>
                     )}
                 </div>
             </AuthShell>
@@ -214,14 +207,22 @@ export default function Register() {
                                 />
                             </Field>
 
-                            <Field label="Mobile number" icon="Phone" hint="Verified. This is how you sign in.">
-                                <input value={`+91 ${phone.slice(3, 8)} ${phone.slice(8)}`} readOnly className={`${inputCls} text-ink/70`} />
+                            <Field label="Google email" icon="Mail" hint="From your Google account. This is how you sign in.">
+                                <input value={googleEmail} readOnly className={`${inputCls} text-ink/70`} />
                                 <Icon name="ShieldCheck" className="h-5 w-5 shrink-0 text-emerald-400" />
                             </Field>
 
-                            <Field label="Email" icon="Mail">
-                                <input disabled placeholder="Coming soon" className={`${inputCls} cursor-not-allowed`} />
-                                <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold text-ink/70">Soon</span>
+                            <Field label="Mobile number" icon="Phone" hint="Our rider may call this when they arrive. Used for booking updates only.">
+                                <span className="text-[0.95rem] font-semibold text-ink/70">+91</span>
+                                <span className="h-5 w-px bg-white/15" />
+                                <input
+                                    value={phone}
+                                    onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                                    inputMode="numeric"
+                                    placeholder="10-digit number"
+                                    autoComplete="tel-national"
+                                    className={inputCls}
+                                />
                             </Field>
                         </div>
                     )}

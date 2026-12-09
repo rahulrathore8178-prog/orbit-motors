@@ -26,13 +26,7 @@ export function AuthProvider({ children }) {
     // Kept so any leftover openAuth() call still lands on the login page.
     openAuth: () => window.location.assign('/login'),
 
-    // Customer: phone + OTP
-    requestOtp: (phone) => api.requestOtp(phone),
-    verifyOtp: async (phone, code) => {
-      const r = await api.verifyOtp(phone, code)
-      if (r.user) dispatch(setUser(r.user)) // existing customer: signed in
-      return r // { isNew: true, phone } means: continue to registration
-    },
+    // Customer: Google only. Signing in is a full-page redirect to /api/auth/google (see googleLogin below).
     register: async (body) => {
       const { user } = await api.registerCustomer(body)
       dispatch(setUser(user))
@@ -58,12 +52,6 @@ export function AuthProvider({ children }) {
 
     // Customer: Google. A full-page redirect, because Google's consent screen cannot run inside our page.
     googleLogin: () => window.location.assign('/api/auth/google'),
-
-    // Staff: email + password
-    staffLogin: async (body) => {
-      const { user } = await api.login(body)
-      dispatch(setUser(user))
-    },
 
     logout: async () => {
       await api.logout().catch(() => { })

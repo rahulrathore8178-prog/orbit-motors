@@ -29,14 +29,16 @@ const upTo10 = [(v) => v.length <= 10, 'You can save up to 10 entries']
 const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
-    // Customers sign in with their phone (OTP). Email is optional for now.
-    phone: { type: String, trim: true },
+    // Customers sign in ONLY with Google. email is the Google account's verified address,
+    // googleId is Google's stable "sub" id. Admins have an email + password and no googleId.
     email: { type: String, lowercase: true, trim: true },
+    googleId: { type: String, trim: true },
+    // Contact number for riders and booking updates. Collected at sign-up, NOT verified,
+    // and not unique (a family can share one number).
+    phone: { type: String, trim: true },
     // Only admins have a password (argon2). Customers never do.
     passwordHash: { type: String },
     role: { type: String, enum: ROLES, default: 'customer' },
-    // Google account id ("sub" claim). Set when the customer signs in with Google.
-    googleId: { type: String, trim: true },
     // Bumped by "sign out everywhere"; every session token carries the value it was issued with.
     tokenVersion: { type: Number, default: 0 },
     lastService: { type: String, default: '' },
@@ -46,20 +48,16 @@ const userSchema = new mongoose.Schema(
   { timestamps: true },
 )
 
-// Ignore empty legacy values while keeping set phone numbers and emails unique.
-userSchema.index(
-  { phone: 1 },
-  { unique: true, partialFilterExpression: { phone: { $type: 'string', $gt: '' } } },
-)
+// One account per Google account / email. Legacy phone-only accounts have neither, so they are ignored here.
 userSchema.index(
   { email: 1 },
   { unique: true, partialFilterExpression: { email: { $type: 'string', $gt: '' } } },
 )
-
 userSchema.index(
   { googleId: 1 },
   { unique: true, partialFilterExpression: { googleId: { $type: 'string' } } },
 )
+// (The old unique index on phone is gone; db.js runs syncIndexes(), which drops it on the next start.)
 
 export const User = mongoose.model('User', userSchema)
 

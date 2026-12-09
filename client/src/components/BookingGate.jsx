@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { Icon, PrimaryButton } from './ui'
 
 const STEPS = [
-  { icon: 'Phone', title: 'Sign in with your number', text: 'A one-time code, no password. New here? We create your account in under a minute.' },
+  { icon: 'Lock', title: 'Continue with Google', text: 'One tap, no passwords or codes. New here? We create your account in under a minute.' },
   { icon: 'Car', title: 'Pick your car and package', text: 'Save your cars and addresses once, then book in a few taps next time.' },
   { icon: 'Calendar', title: 'Choose a slot', text: 'Your rider arrives at your door. Track every booking from your account.' },
 ]
@@ -45,12 +45,12 @@ export default function BookingGate() {
         <div className="mt-10 flex flex-col items-center text-center">
           <Link to="/login">
             <PrimaryButton className="px-8">
-              Sign in or create account <Icon name="ArrowRight" className="h-5 w-5" />
+              Continue with Google <Icon name="ArrowRight" className="h-5 w-5" />
             </PrimaryButton>
           </Link>
           <p className="mt-4 flex items-center gap-2 text-sm text-ink/50">
             <Icon name="Lock" className="h-4 w-4 text-teal-brand" />
-            Your number is used only to sign you in and to reach you about your wash.
+            We only use your Google name and email to set up your account.
           </p>
         </div>
       </div>
