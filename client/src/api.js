@@ -10,6 +10,12 @@ export class ApiError extends Error {
 // so auth cookies are first-party instead of third-party Render cookies.
 export const API_BASE = (import.meta.env.DEV ? import.meta.env.VITE_API_URL || '' : '').replace(/\/+$/, '')
 
+export function mediaUrl(path) {
+  if (!path || typeof path !== 'string') return path
+  if (path.startsWith('//') || /^[a-z][a-z\d+.-]*:/i.test(path)) return path
+  return `${API_BASE}${path.startsWith('/') ? path : `/${path}`}`
+}
+
 async function request(path, options = {}) {
   let res
   try {

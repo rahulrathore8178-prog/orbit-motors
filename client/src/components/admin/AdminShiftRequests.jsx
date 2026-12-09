@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api } from '../../api'
+import { api, mediaUrl } from '../../api'
 
 const STYLE = {
     pending: 'bg-amber-400/15 text-amber-300',
@@ -46,7 +46,7 @@ export default function AdminShiftRequests({ onChange }) {
             {items?.map((r) => (
                 <article key={r.id} className="glass-strong flex flex-wrap items-center gap-4 rounded-3xl p-5">
                     {r.rider.photoUrl ? (
-                        <img src={r.rider.photoUrl} alt="" className="h-12 w-12 rounded-full object-cover" />
+                        <img src={mediaUrl(r.rider.photoUrl)} alt="" className="h-12 w-12 rounded-full object-cover" />
                     ) : (
                         <span className="grid h-12 w-12 place-items-center rounded-full bg-teal-brand/15 font-extrabold text-teal-brand">{r.rider.name[0]}</span>
                     )}

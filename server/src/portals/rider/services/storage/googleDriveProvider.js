@@ -1,6 +1,5 @@
 import { Readable } from 'node:stream';
 import { google } from 'googleapis';
-import { config } from '../../../../config/index.js';
 
 const ROOT_FOLDER = 'orbit-motors';
 const FOLDER_TYPE = 'application/vnd.google-apps.folder';
@@ -64,7 +63,7 @@ export const googleDriveProvider = {
       res = await send();
     }
     const { id } = res.data;
-    return { fileId: id, url: `${config.rider.storage.publicBaseUrl}/api/media/${id}` };
+    return { fileId: id, url: `/api/media/${id}` };
   },
 
   async remove(fileId) {

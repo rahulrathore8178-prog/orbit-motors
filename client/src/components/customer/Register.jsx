@@ -52,6 +52,7 @@ export default function Register() {
     const [verificationStatus, setVerificationStatus] = useState('checking')
     const [verificationError, setVerificationError] = useState('')
     const [statusRetry, setStatusRetry] = useState(0)
+    const [googleEmail, setGoogleEmail] = useState('') // set when the customer came from "Continue with Google"
     const [step, setStep] = useState(0)
     const [name, setName] = useState('')
     const [car, setCar] = useState({ brandId: '', modelId: '', label: '', nickname: '', plate: '' })
@@ -68,6 +69,10 @@ export default function Register() {
             .registrationStatus()
             .then((r) => {
                 if (off) return
+                if (r.google) {
+                    setGoogleEmail(r.google.email)
+                    setName((n) => n || r.google.name || '')
+                }
                 if (r.phone) {
                     setPhone(r.phone)
                     setVerificationStatus('verified')
@@ -147,7 +152,9 @@ export default function Register() {
                     </h2>
                     <p className="mt-2 text-sm text-ink/60">
                         {verificationStatus === 'unverified'
-                            ? 'Sign in with your mobile number and one-time code. New accounts will return here automatically.'
+                            ? googleEmail
+                                ? `You are signed in with Google as ${googleEmail}. Verify your mobile number to finish creating your account.`
+                                : 'Sign in with your mobile number and one-time code. New accounts will return here automatically.'
                             : verificationStatus === 'error'
                                 ? verificationError
                                 : 'Please wait a moment.'}

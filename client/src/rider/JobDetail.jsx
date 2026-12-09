@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Camera, Check, Lock, MapPin, Phone } from 'lucide-react'
+import { mediaUrl } from '../api'
 import { PrimaryButton, inr } from '../components/ui'
 import { riderApi } from './riderApi'
 import { currentPosition } from './useLocationSharing'
@@ -16,7 +17,7 @@ function PhotoSlot({ phase, side, photo, editable, uploading, onPick }) {
     <div className="glass rounded-2xl p-2">
       <div className="relative aspect-4/3 overflow-hidden rounded-xl bg-black/40">
         {photo ? (
-          <img src={photo.url} alt={`${phase} ${side}`} loading="lazy" className="h-full w-full object-cover" />
+          <img src={mediaUrl(photo.url)} alt={`${phase} ${side}`} loading="lazy" className="h-full w-full object-cover" />
         ) : (
           <div className="grid h-full place-items-center text-ink/30"><Camera className="h-7 w-7" /></div>
         )}

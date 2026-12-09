@@ -9,6 +9,7 @@ import { HttpError } from './shared/utils/http.js'
 // customer site
 import catalogRoutes from './portals/customer/routes/catalog.js'
 import authRoutes from './portals/customer/routes/auth.js'
+import googleAuthRoutes from './portals/customer/routes/googleAuth.js'
 import bookingRoutes from './portals/customer/routes/bookings.js'
 import paymentRoutes, { webhookHandler } from './portals/customer/routes/payments.js'
 // admin panel
@@ -50,6 +51,7 @@ export function createApp() {
   // customer site
   app.use('/api', catalogRoutes)
   app.use(['/api/auth/login', '/api/auth/register'], limiter(15 * 60_000, 30))
+  app.use('/api/auth/google', limiter(15 * 60_000, 60), googleAuthRoutes)
   app.use('/api/auth', authRoutes)
   app.use('/api/bookings', limiter(60_000, 30))
   app.use('/api/bookings', bookingRoutes)
