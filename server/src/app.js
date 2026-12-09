@@ -16,6 +16,7 @@ import adminRoutes from './portals/admin/routes.js'
 // rider (serviceman) app
 import riderRoutes from './portals/rider/index.js'
 import { UPLOAD_ROOT } from './portals/rider/services/storage/localProvider.js'
+import mediaRoutes from './shared/mediaRoutes.js'
 
 const limiter = (windowMs, limit) => rateLimit({ windowMs, limit, standardHeaders: true, legacyHeaders: false })
 
@@ -43,6 +44,8 @@ export function createApp() {
     );
     next();
   });
+
+  app.use('/api/media', mediaRoutes)
 
   // customer site
   app.use('/api', catalogRoutes)
