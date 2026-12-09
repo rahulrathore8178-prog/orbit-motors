@@ -50,7 +50,7 @@ export function createApp() {
 
   // customer site
   app.use('/api', catalogRoutes)
-  app.use(['/api/auth/login', '/api/auth/register'], limiter(15 * 60_000, 30))
+  app.use('/api/auth/register', limiter(15 * 60_000, 30))
   app.use('/api/auth/google', limiter(15 * 60_000, 60), googleAuthRoutes)
   app.use('/api/auth', authRoutes)
   app.use('/api/bookings', limiter(60_000, 30))

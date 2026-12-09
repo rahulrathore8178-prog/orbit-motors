@@ -1,179 +1,141 @@
 import { Router } from 'express'
-import { randomBytes } from 'node:crypto'
-import { z } from 'zod'
-import { Service } from '../../../shared/models/Service.js'
-import { Booking, ACTIVE_STATUSES, PAYMENT_METHODS } from '../../../shared/models/Booking.js'
-import { CITIES, SLOTS, DOORSTEP_FEE, paymentsEnabled } from '../../../config/index.js'
-import { isBookableDate, isSlotInPast } from '../../../shared/utils/time.js'
-import { asyncHandler, HttpError } from '../../../shared/utils/http.js'
-import { publicView } from '../utils/views.js'
-import { viewOne, viewsFor } from '../../../shared/views/bookingView.js'
-import { advanceStage, stagePatch } from '../../../shared/services/stageServices.js'
-import { CANCELLABLE_STAGES } from '../../../shared/stages.js'
-import { Job } from '../../../shared/models/Job.js'
-import { expireUnpaidBookings, refundBooking } from '../../../shared/services/payments.js'
-import { assertJobNotStarted, cancelJob } from '../../rider/services/dispatchService.js'
-import { loadUser, requireAuth } from '../../../shared/middleware/auth.js'
-import { resolveCatalogVehicle } from '../../../shared/data/vehicles.js'
-import { hasCapacity, loadDay } from '../../../shared/services/availability.js'
-import { withLock } from '../../../shared/utils/lock.js'
+import { google } from 'googleapis'
+import jwt from 'jsonwebtoken'
+import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { config, isProd } from '../../../config/index.js'
+import { User } from '../../../shared/models/User.js'
+import { startSession } from '../../../shared/middleware/auth.js'
+
+/*
+ * Sign in with Google (authorization-code flow, handled entirely on the server).
+ *
+ *   GET /api/auth/google           -> sends the browser to Google
+ *   GET /api/auth/google/callback  -> Google sends it back here with ?code=
+ *
+ * Existing customer  -> signed in, redirected to /home
+ * New Google user    -> redirected to /register to add name, phone, car and address
+ * Errors             -> redirected to /login?error=<code>
+ *
+ * All redirects are relative, so they land on whichever site the browser used (Vite in development, Vercel in production).
+ */
 
 const router = Router()
-router.use(loadUser)
 
-const bookingInput = z.object({
-  brandId: z.string().min(1),
-  modelId: z.string().min(1),
-  serviceId: z.string().min(1),
-  slotId: z.string().min(1),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  city: z.enum(CITIES),
-  address: z.string().trim().min(3).max(200),
-  customerName: z.string().trim().min(2).max(80),
-  phone: z.string().trim().regex(/^\+?\d{10,13}$/, 'Enter a valid phone number'),
-  paymentMethod: z.enum(PAYMENT_METHODS).default('on_service'),
-})
+const STATE_COOKIE = 'om_gstate' // proves the callback belongs to a sign-in this browser started
+const IDENTITY_COOKIE = 'om_gid' // a verified Google identity waiting to finish registration
+const TEN_MIN = 10 * 60 * 1000
+const TWENTY_MIN = 20 * 60 * 1000
 
-// Unambiguous characters only, so codes are easy to read out over the phone.
-const newCode = () => {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-  const bytes = randomBytes(6)
-  return 'OM-' + Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('')
+const cookieBase = { httpOnly: true, sameSite: isProd ? 'none' : 'lax', secure: isProd }
+export const stateCookieOptions = { ...cookieBase, path: '/api/auth/google' }
+export const identityCookieOptions = { ...cookieBase, path: '/api/auth' }
+export { IDENTITY_COOKIE }
+
+const googleEnabled = () => Boolean(config.google.clientId && config.google.clientSecret)
+const oauthClient = () =>
+  new google.auth.OAuth2(config.google.clientId, config.google.clientSecret, config.google.callbackUrl)
+
+const sameString = (a, b) => {
+  const x = Buffer.from(String(a))
+  const y = Buffer.from(String(b))
+  return x.length === y.length && timingSafeEqual(x, y)
 }
 
-router.get(
-  '/mine',
-  requireAuth,
-  asyncHandler(async (req, res) => {
-    await expireUnpaidBookings()
-    const digits = String(req.user.phone ?? '').replace(/\D/g, '')
-    const localPhone = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits
-    if (localPhone.length === 10) {
-      await Booking.updateMany(
-        { user: null, phone: { $in: [localPhone, `+91${localPhone}`] } },
-        { $set: { user: req.user._id } },
-      )
+/** The verified Google identity from a recent sign-in, or null. */
+export const readGoogleIdentity = (req) => {
+  try {
+    const p = jwt.verify(req.cookies?.[IDENTITY_COOKIE], config.jwtSecret, { algorithms: ['HS256'] })
+    return p.purpose === 'google-identity' ? { sub: p.sub, email: p.email, name: p.name } : null
+  } catch {
+    return null
+  }
+}
+
+const fail = (res, code) => {
+  res.clearCookie(STATE_COOKIE, stateCookieOptions)
+  res.redirect(`/login?error=${code}`)
+}
+
+router.use((_req, res, next) => {
+  res.set('Cache-Control', 'no-store')
+  next()
+})
+
+router.get('/', (_req, res) => {
+  if (!googleEnabled()) return res.redirect('/login?error=google_disabled')
+
+  const state = randomBytes(24).toString('hex')
+  const nonce = randomBytes(24).toString('hex')
+  const proof = jwt.sign({ state, nonce, purpose: 'google-state' }, config.jwtSecret, { algorithm: 'HS256', expiresIn: '10m' })
+  res.cookie(STATE_COOKIE, proof, { ...stateCookieOptions, maxAge: TEN_MIN })
+
+  res.redirect(
+    oauthClient().generateAuthUrl({
+      scope: ['openid', 'email', 'profile'],
+      state,
+      nonce,
+      prompt: 'select_account',
+    }),
+  )
+})
+
+router.get('/callback', async (req, res) => {
+  try {
+    if (!googleEnabled()) return fail(res, 'google_disabled')
+    if (req.query.error) return fail(res, 'google_denied') // the customer pressed Cancel
+
+    let saved
+    try {
+      saved = jwt.verify(req.cookies?.[STATE_COOKIE], config.jwtSecret, { algorithms: ['HS256'] })
+    } catch {
+      return fail(res, 'google_failed')
     }
-    const bookings = await Booking.find({ user: req.user._id }).sort({ createdAt: -1 }).lean()
-    res.json(await viewsFor(bookings, 'customer'))
-  }),
-)
-
-router.patch(
-  '/:code/cancel',
-  requireAuth,
-  asyncHandler(async (req, res) => {
-    const owner = { code: req.params.code, user: req.user._id }
-    if (await Booking.exists(owner)) await assertJobNotStarted(req.params.code)
-    const cancelled = await Booking.findOneAndUpdate(
-      { ...owner, status: { $in: ['pending', 'confirmed'] }, stage: { $in: CANCELLABLE_STAGES } },
-      stagePatch({ to: 'cancelled', actor: { type: 'customer', name: req.user.name }, note: 'Cancelled by customer' }),
-      { returnDocument: 'after' },
-    )
-    if (cancelled) {
-      await cancelJob(cancelled.code)
-      return res.json(await viewOne(await refundBooking(cancelled), 'customer'))
+    const { code, state } = req.query
+    if (saved.purpose !== 'google-state' || typeof code !== 'string' || typeof state !== 'string' || !sameString(saved.state, state)) {
+      return fail(res, 'google_failed')
     }
-    if (!(await Booking.exists(owner))) throw new HttpError(404, 'Booking not found')
-    throw new HttpError(409, 'This booking can no longer be cancelled')
-  }),
-)
+    res.clearCookie(STATE_COOKIE, stateCookieOptions) // a state works once
 
-// The customer's decision on finished work. Approving is the ONLY thing that completes a service.
-router.post(
-  '/:code/approve',
-  requireAuth,
-  asyncHandler(async (req, res) => {
-    const { booking } = await advanceStage({
-      bookingCode: req.params.code,
-      to: 'completed',
-      from: ['awaiting_approval'],
-      actor: { type: 'customer', name: req.user.name },
-      note: 'Approved by customer',
-      where: { user: req.user._id },
-      jobSet: { customerDecision: { decision: 'approved', decidedAt: new Date() } },
-    })
-    res.json(await viewOne(booking, 'customer'))
-  }),
-)
-
-// "Needs improvement": the job goes back to the rider (Ongoing) with the customer's note, and the rider must retake the after photos.
-router.post(
-  '/:code/rework',
-  requireAuth,
-  asyncHandler(async (req, res) => {
-    const { note } = z.object({ note: z.string().trim().min(3, 'Tell the rider what needs fixing').max(300) }).parse(req.body)
-    const { booking } = await advanceStage({
-      bookingCode: req.params.code,
-      to: 'ongoing',
-      from: ['awaiting_approval'],
-      actor: { type: 'customer', name: req.user.name },
-      note,
-      inc: { reworkCount: 1 },
-      where: { user: req.user._id },
-      jobStatus: 'rework',
-      jobSet: { customerDecision: { decision: 'rework', note, decidedAt: new Date() } },
-    })
-    await Job.updateOne({ bookingCode: booking.code }, { $set: { 'photos.$[p].superseded': true } }, { arrayFilters: [{ 'p.phase': 'after' }] })
-    res.json(await viewOne(booking, 'customer'))
-  }),
-)
-
-router.post(
-  '/',
-  asyncHandler(async (req, res) => {
-    const input = bookingInput.parse(req.body)
-    if (input.paymentMethod === 'online' && !paymentsEnabled) {
-      throw new HttpError(400, 'Online payment is not available right now')
+    const client = oauthClient()
+    const { tokens } = await client.getToken(code)
+    const ticket = await client.verifyIdToken({ idToken: tokens.id_token, audience: config.google.clientId })
+    const profile = ticket.getPayload()
+    if (!profile?.sub || !profile.email || profile.email_verified !== true || !sameString(profile.nonce ?? '', saved.nonce)) {
+      return fail(res, 'google_unverified')
     }
+    const email = profile.email.toLowerCase()
 
-    if (!isBookableDate(input.date)) throw new HttpError(400, 'Choose a date within the booking window')
-    // Same-day bookings are not allowed: earliest is tomorrow (IST)
-    const todayIST = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
-    if (input.date <= todayIST) throw new HttpError(400, 'Bookings open from tomorrow onwards')
-    const slot = SLOTS.find((s) => s.id === input.slotId)
-    if (!slot) throw new HttpError(400, 'Unknown time slot')
-    if (isSlotInPast(input.date, slot.minutes)) throw new HttpError(409, 'That slot has already passed')
-
-    const vehicle = await resolveCatalogVehicle(input.brandId, input.modelId)
-    if (!vehicle) throw new HttpError(400, 'Unknown car')
-    const service = await Service.findOne({ key: input.serviceId, active: true }).lean()
-    if (!service) throw new HttpError(400, 'Unknown service')
-
-    const price = Math.round(service.price * vehicle.multiplier)
-    await expireUnpaidBookings()
-    // Checked and created under one lock so two customers can't both get the last free rider.
-    const booking = await withLock(`${input.city}:${input.date}`, async () => {
-      const day = await loadDay(input.city, input.date)
-      if (!hasCapacity(day, slot.minutes, service.duration)) {
-        throw new HttpError(409, 'No rider is free for this service in that slot. Please pick another.')
+    let user = await User.findOne({ googleId: profile.sub })
+    if (!user) {
+      // First Google sign-in for an account that already has this (Google-verified) email: link it.
+      const byEmail = await User.findOne({ email })
+      if (byEmail) {
+        if (byEmail.role !== 'customer') return fail(res, 'staff_account')
+        byEmail.googleId = profile.sub
+        await byEmail.save()
+        user = byEmail
       }
-      return Booking.create({
-        code: newCode(),
-        user: req.user?._id,
-        carKey: vehicle.id,
-        carLabel: vehicle.label,
-        carCategory: vehicle.category,
-        serviceKey: service.key,
-        serviceName: service.name,
-        duration: service.duration,
-        city: input.city,
-        date: input.date,
-        slotId: slot.id,
-        slotLabel: slot.label,
-        address: input.address,
-        customerName: input.customerName,
-        phone: input.phone,
-        price,
-        fee: DOORSTEP_FEE,
-        total: price + DOORSTEP_FEE,
-        paymentMethod: input.paymentMethod,
-        serviceSnapshot: { includes: service.includes ?? [], riderInstructions: service.riderInstructions ?? [] },
-        stageHistory: [{ stage: 'booked', by: 'customer', byName: input.customerName }],
-      })
-    })
-    res.status(201).json(publicView(booking))
-  }),
-)
+    }
+
+    if (user) {
+      if (user.role !== 'customer') return fail(res, 'staff_account')
+      res.clearCookie(IDENTITY_COOKIE, identityCookieOptions)
+      startSession(res, user)
+      return res.redirect('/home')
+    }
+
+    // New customer: remember who they are, then collect their details on /register.
+    const identity = jwt.sign(
+      { purpose: 'google-identity', email, name: profile.name || '' },
+      config.jwtSecret,
+      { subject: profile.sub, algorithm: 'HS256', expiresIn: Math.floor(TWENTY_MIN / 1000) },
+    )
+    res.cookie(IDENTITY_COOKIE, identity, { ...identityCookieOptions, maxAge: TWENTY_MIN })
+    res.redirect('/register')
+  } catch (err) {
+    console.error('Google sign-in failed:', err.message)
+    fail(res, 'google_failed')
+  }
+})
 
 export default router

@@ -59,13 +59,7 @@ export const api = {
   // ----- Customer auth -----
   me: () => request('/auth/me'),
 
-  login: (body) => request('/auth/login', json('POST', body)),
-
   logout: () => request('/auth/logout', { method: 'POST' }),
-
-  requestOtp: (phone) => request('/auth/otp/request', json('POST', { phone })),
-
-  verifyOtp: (phone, code) => request('/auth/otp/verify', json('POST', { phone, code })),
 
   registrationStatus: () => request('/auth/register/pending'),
 

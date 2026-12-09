@@ -13,7 +13,7 @@ import { startSession } from '../../../shared/middleware/auth.js'
  *   GET /api/auth/google/callback  -> Google sends it back here with ?code=
  *
  * Existing customer  -> signed in, redirected to /home
- * New Google user    -> redirected to /register to verify a phone number (bookings are tied to a phone)
+ * New Google user    -> redirected to /register to add name, phone, car and address
  * Errors             -> redirected to /login?error=<code>
  *
  * All redirects are relative, so they land on whichever site the browser used (Vite in development, Vercel in production).
@@ -22,7 +22,7 @@ import { startSession } from '../../../shared/middleware/auth.js'
 const router = Router()
 
 const STATE_COOKIE = 'om_gstate' // proves the callback belongs to a sign-in this browser started
-const IDENTITY_COOKIE = 'om_gid' // a verified Google identity waiting for a phone number
+const IDENTITY_COOKIE = 'om_gid' // a verified Google identity waiting to finish registration
 const TEN_MIN = 10 * 60 * 1000
 const TWENTY_MIN = 20 * 60 * 1000
 
@@ -124,7 +124,7 @@ router.get('/callback', async (req, res) => {
             return res.redirect('/home')
         }
 
-        // New customer: remember who they are, then collect and verify a phone number on /register.
+        // New customer: remember who they are, then collect their details on /register.
         const identity = jwt.sign(
             { purpose: 'google-identity', email, name: profile.name || '' },
             config.jwtSecret,
