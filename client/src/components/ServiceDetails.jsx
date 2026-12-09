@@ -1,3 +1,4 @@
+import { mediaUrl } from '../api'
 import { STAGE_FLOW, STAGE_LABEL, formatWhen } from '../stages'
 
 // One component for the whole service record. Admin and customer pass the same booking object
@@ -28,8 +29,8 @@ function Photos({ title, photos }) {
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink/50">{title}</p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {photos.map((p) => (
-                    <a key={`${p.phase}-${p.side}`} href={p.url} target="_blank" rel="noreferrer" className="block">
-                        <img src={p.url} alt={`${p.phase} ${p.side}`} loading="lazy" className="aspect-4/3 w-full rounded-xl object-cover" />
+                    <a key={`${p.phase}-${p.side}`} href={mediaUrl(p.url)} target="_blank" rel="noreferrer" className="block">
+                        <img src={mediaUrl(p.url)} alt={`${p.phase} ${p.side}`} loading="lazy" className="aspect-4/3 w-full rounded-xl object-cover" />
                         <span className="mt-1 block text-center text-xs capitalize text-ink/60">{p.side}</span>
                     </a>
                 ))}

@@ -10,8 +10,13 @@ import { config, isProd, CITIES } from '../../../config/index.js'
 import { asyncHandler, HttpError } from '../../../shared/utils/http.js'
 import { endSession, loadUser, requireAuth, startSession } from '../../../shared/middleware/auth.js'
 import { resolveCatalogVehicle } from '../../../shared/data/vehicles.js'
+import { IDENTITY_COOKIE, identityCookieOptions, readGoogleIdentity } from './googleAuth.js'
 
 const router = Router()
+router.use((_req, res, next) => {
+  res.set('Cache-Control', 'no-store') // never let a browser or proxy reuse a signed-in answer after logout
+  next()
+})
 router.use(loadUser)
 
 const OTP_TTL_MS = 5 * 60 * 1000
@@ -30,6 +35,19 @@ const toE164 = (p) => `+91${p}`
 const otpDigest = (phone, code) => createHmac('sha256', config.jwtSecret).update(`${phone}:${code}`).digest()
 
 /* ---------------- OTP ---------------- */
+
+// Someone who came from "Sign in with Google" and then proved this phone number owns both: connect them.
+async function linkGoogle(req, res, user) {
+  const g = readGoogleIdentity(req)
+  if (!g) return
+  res.clearCookie(IDENTITY_COOKIE, identityCookieOptions)
+  if (user.googleId) return
+  const taken = await User.exists({ $or: [{ googleId: g.sub }, ...(user.email ? [] : [{ email: g.email }])] })
+  if (taken) return
+  user.googleId = g.sub
+  if (!user.email) user.email = g.email
+  await user.save()
+}
 
 router.post(
   '/otp/request',
@@ -95,6 +113,7 @@ router.post(
     const user = await User.findOne({ phone })
     if (user) {
       if (user.role !== 'customer') throw new HttpError(403, 'Please use staff sign in')
+      await linkGoogle(req, res, user)
       startSession(res, user)
       return res.json({ isNew: false, user: publicUser(user) })
     }
@@ -118,7 +137,10 @@ const verifiedPhone = (req) => {
 }
 
 // Lets the registration page resume after a refresh.
-router.get('/register/pending', (req, res) => res.json({ phone: verifiedPhone(req) }))
+router.get('/register/pending', (req, res) => {
+  const g = readGoogleIdentity(req)
+  res.json({ phone: verifiedPhone(req), google: g ? { name: g.name, email: g.email } : null })
+})
 
 const normalisePlate = (s) => s.toUpperCase().replace(/[^A-Z0-9]/g, '')
 
@@ -162,6 +184,10 @@ router.post(
     if (!phone) throw new HttpError(401, 'Your phone verification expired. Please verify your number again')
 
     const input = registerInput.parse(req.body)
+    const g = readGoogleIdentity(req)
+    if (g && (await User.exists({ $or: [{ googleId: g.sub }, { email: g.email }] }))) {
+      throw new HttpError(409, 'This Google account is already registered. Please sign in with Google')
+    }
     const vehicle = await resolveCatalogVehicle(input.car.brandId, input.car.modelId)
     if (!vehicle) throw new HttpError(400, 'Unknown car')
 
@@ -169,10 +195,12 @@ router.post(
       const user = await User.create({
         name: input.name,
         phone,
+        ...(g && { googleId: g.sub, email: g.email }),
         cars: [{ ...input.car, label: vehicle.label, category: vehicle.category, isDefault: true }],
         addresses: [{ ...input.address, isDefault: true }],
       })
       res.clearCookie(REG_COOKIE, regCookieOptions)
+      res.clearCookie(IDENTITY_COOKIE, identityCookieOptions)
       startSession(res, user)
       res.status(201).json({ user: publicUser(user) })
     } catch (err) {
@@ -209,10 +237,28 @@ router.post(
   }),
 )
 
-router.post('/logout', (_req, res) => {
+// Ends this browser's session and every half-finished sign-up proof (phone verification, Google identity).
+const clearAllAuthCookies = (res) => {
   endSession(res)
+  res.clearCookie(REG_COOKIE, regCookieOptions)
+  res.clearCookie(IDENTITY_COOKIE, identityCookieOptions)
+}
+
+router.post('/logout', (_req, res) => {
+  clearAllAuthCookies(res)
   res.status(204).end()
 })
+
+// "Sign out everywhere": every session token issued so far stops working, on all devices.
+router.post(
+  '/logout-all',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    await User.updateOne({ _id: req.user._id }, { $inc: { tokenVersion: 1 } })
+    clearAllAuthCookies(res)
+    res.status(204).end()
+  }),
+)
 
 router.get('/me', (req, res) => res.json({ user: req.user ? publicUser(req.user) : null }))
 

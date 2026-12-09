@@ -56,6 +56,9 @@ export function AuthProvider({ children }) {
       return user.addresses[user.addresses.length - 1]
     },
 
+    // Customer: Google. A full-page redirect, because Google's consent screen cannot run inside our page.
+    googleLogin: () => window.location.assign('/api/auth/google'),
+
     // Staff: email + password
     staffLogin: async (body) => {
       const { user } = await api.login(body)

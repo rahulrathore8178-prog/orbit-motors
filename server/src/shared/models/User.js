@@ -35,6 +35,10 @@ const userSchema = new mongoose.Schema(
     // Only admins have a password (argon2). Customers never do.
     passwordHash: { type: String },
     role: { type: String, enum: ROLES, default: 'customer' },
+    // Google account id ("sub" claim). Set when the customer signs in with Google.
+    googleId: { type: String, trim: true },
+    // Bumped by "sign out everywhere"; every session token carries the value it was issued with.
+    tokenVersion: { type: Number, default: 0 },
     lastService: { type: String, default: '' },
     cars: { type: [carSchema], validate: upTo10 },
     addresses: { type: [addressSchema], validate: upTo10 },
@@ -50,6 +54,11 @@ userSchema.index(
 userSchema.index(
   { email: 1 },
   { unique: true, partialFilterExpression: { email: { $type: 'string', $gt: '' } } },
+)
+
+userSchema.index(
+  { googleId: 1 },
+  { unique: true, partialFilterExpression: { googleId: { $type: 'string' } } },
 )
 
 export const User = mongoose.model('User', userSchema)

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { LoaderCircle } from 'lucide-react'
+import { mediaUrl } from '../api'
 
 export const inputCls =
   'w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm outline-none transition placeholder:text-ink/30 focus:border-teal-brand/60'
@@ -81,7 +82,7 @@ export function Avatar({ src, name, className = 'h-10 w-10' }) {
   const [broken, setBroken] = useState('')
   const initials = String(name ?? '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
   return src && broken !== src ? (
-    <img src={src} alt={name} onError={() => setBroken(src)} className={`shrink-0 rounded-full object-cover ${className}`} />
+    <img src={mediaUrl(src)} alt={name} onError={() => setBroken(src)} className={`shrink-0 rounded-full object-cover ${className}`} />
   ) : (
     <span className={`grid shrink-0 place-items-center rounded-full bg-teal-brand/15 font-extrabold text-teal-brand ${className}`}>{initials}</span>
   )

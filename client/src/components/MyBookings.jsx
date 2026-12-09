@@ -22,6 +22,7 @@ function paymentLabel(b) {
 }
 
 function BookingCard({ b, today, onCancel, onUpdated }) {
+  console.log('[Customer] rendering booking', b)
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [payError, setPayError] = useState('')

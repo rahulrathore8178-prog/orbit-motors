@@ -1,6 +1,5 @@
 import fs from 'fs/promises';
 import path from 'path';
-import { config } from '../../../../config/index.js';
 
 export const UPLOAD_ROOT = path.resolve('uploads');
 
@@ -11,7 +10,7 @@ export const localProvider = {
     await fs.mkdir(dir, { recursive: true });
     await fs.writeFile(path.join(dir, filename), buffer);
     const fileId = `${folder}/${filename}`;
-    return { fileId, url: `${config.rider.storage.publicBaseUrl}/uploads/${fileId}` };
+    return { fileId, url: `/uploads/${fileId}` };
   },
   async remove(fileId) {
     await fs.rm(path.join(UPLOAD_ROOT, fileId), { force: true });

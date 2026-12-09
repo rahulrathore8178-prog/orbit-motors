@@ -9,19 +9,24 @@ const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
 const cookieOptions = { httpOnly: true, sameSite: isProd ? 'none' : 'lax', secure: isProd, path: '/' }
 
 export function startSession(res, user) {
-  const token = jwt.sign({}, config.jwtSecret, { subject: String(user._id), algorithm: 'HS256', expiresIn: '7d' })
+  const token = jwt.sign({ tv: user.tokenVersion ?? 0 }, config.jwtSecret, { subject: String(user._id), algorithm: 'HS256', expiresIn: '7d' })
   res.cookie(COOKIE, token, { ...cookieOptions, maxAge: MAX_AGE_MS })
 }
 
-export const endSession = (res) => res.clearCookie(COOKIE, cookieOptions)
+export const endSession = (res) => {
+  res.clearCookie(COOKIE, cookieOptions)
+  res.set('Cache-Control', 'no-store')
+}
 
 /** Sets req.user when a valid session cookie is present; never rejects. */
 export const loadUser = asyncHandler(async (req, _res, next) => {
   const token = req.cookies?.[COOKIE]
   if (token) {
     try {
-      const { sub } = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] })
-      req.user = await User.findById(sub)
+      const { sub, tv } = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] })
+      const user = await User.findById(sub)
+      // A token issued before "sign out everywhere" no longer matches the account's tokenVersion.
+      req.user = user && (user.tokenVersion ?? 0) === (tv ?? 0) ? user : null
     } catch {
       req.user = null
     }
