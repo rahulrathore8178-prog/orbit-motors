@@ -31,13 +31,12 @@ export const config = {
   razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
   razorpayApiUrl: process.env.RAZORPAY_API_URL || 'https://api.razorpay.com/v1',
 
-  // Sign in with Google (customers). The callback must be a URL on the SAME site the browser uses for the app,
-  // so the session cookie stays first-party: http://localhost:5173/api/auth/google/callback in development
-  // (Vite proxies /api to this server) and https://<your-vercel-domain>/api/auth/google/callback in production.
+  // Sign in with Google (customers). When unset, the callback uses the incoming public
+  // origin, which must also be listed in CLIENT_ORIGIN.
   google: {
     clientId: process.env.GOOGLE_CLIENT_ID || '',
     clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
-    callbackUrl: process.env.GOOGLE_CALLBACK_URL || 'http://localhost:5173/api/auth/google/callback',
+    callbackUrl: process.env.GOOGLE_CALLBACK_URL || '',
   },
 
   // Rider: bearer access token + rotating refresh token

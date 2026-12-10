@@ -13,6 +13,9 @@ npm run dev               # http://localhost:4000
 ```
 The client dev server (`client/`) proxies `/api` and `/uploads` to this server.
 
+## Google customer sign-in
+The OAuth callback is generated from the public host and protocol used to start sign-in. Add every frontend origin (including deployed domains) to `CLIENT_ORIGIN`; each one must also have `/api/auth/google/callback` registered as an authorized redirect URI in Google Cloud. To use one fixed callback instead, set `GOOGLE_CALLBACK_URL` on the server.
+
 ## Layout
 ```
 src/

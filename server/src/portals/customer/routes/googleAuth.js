@@ -32,8 +32,68 @@ export const identityCookieOptions = { ...cookieBase, path: '/api/auth' }
 export { IDENTITY_COOKIE }
 
 const googleEnabled = () => Boolean(config.google.clientId && config.google.clientSecret)
-const oauthClient = () =>
-    new google.auth.OAuth2(config.google.clientId, config.google.clientSecret, config.google.callbackUrl)
+const callbackUrl = (req) => {
+    if (config.google.callbackUrl) return config.google.callbackUrl
+
+    const forwardedHost = req.get('x-forwarded-host')?.split(',')[0].trim()
+    const forwardedProtocol = req.get('x-forwarded-proto')?.split(',')[0].trim()
+    const requestOrigin = (host, protocol) => {
+        if (!host || !['http', 'https'].includes(protocol)) return null
+        try {
+            return new URL(`${protocol}://${host}`).origin
+        } catch {
+            return null
+        }
+    }
+    const allowedOrigins = config.clientOrigins.flatMap((clientOrigin) => {
+        try {
+            return [new URL(clientOrigin).origin]
+        } catch {
+            return []
+        }
+    })
+    const allowedOrigin = (origin) => allowedOrigins.find((allowed) => allowed === origin)
+    const refererOrigin = (() => {
+        try {
+            return req.get('referer') ? new URL(req.get('referer')).origin : null
+        } catch {
+            return null
+        }
+    })()
+    const publicOrigin =
+        allowedOrigin(req.get('origin')) ||
+        allowedOrigin(refererOrigin) ||
+        allowedOrigin(requestOrigin(forwardedHost, forwardedProtocol)) ||
+        allowedOrigin(requestOrigin(req.get('host'), req.protocol))
+
+    let origin = publicOrigin
+    if (!origin) {
+        const apiHost = (() => {
+            try {
+                return new URL(requestOrigin(req.get('host'), req.protocol)).hostname
+            } catch {
+                return null
+            }
+        })()
+        const sameHostOrigins = allowedOrigins.filter((allowed) => new URL(allowed).hostname === apiHost)
+        if (sameHostOrigins.length === 1) origin = sameHostOrigins[0]
+    }
+
+    if (!origin) {
+        const fallbackOrigins = allowedOrigins.filter((allowed) => {
+            const hostname = new URL(allowed).hostname
+            const isLocal = hostname === 'localhost' || hostname === '127.0.0.1'
+            return isProd ? !isLocal : isLocal
+        })
+        if (fallbackOrigins.length === 1) origin = fallbackOrigins[0]
+    }
+
+    if (!origin) throw new Error('Unable to determine a unique frontend origin from CLIENT_ORIGIN')
+
+    return new URL('/api/auth/google/callback', origin).toString()
+}
+const oauthClient = (req) =>
+    new google.auth.OAuth2(config.google.clientId, config.google.clientSecret, callbackUrl(req))
 
 const sameString = (a, b) => {
     const x = Buffer.from(String(a))
@@ -61,7 +121,7 @@ router.use((_req, res, next) => {
     next()
 })
 
-router.get('/', (_req, res) => {
+router.get('/', (req, res) => {
     if (!googleEnabled()) return res.redirect('/login?error=google_disabled')
 
     const state = randomBytes(24).toString('hex')
@@ -70,7 +130,7 @@ router.get('/', (_req, res) => {
     res.cookie(STATE_COOKIE, proof, { ...stateCookieOptions, maxAge: TEN_MIN })
 
     res.redirect(
-        oauthClient().generateAuthUrl({
+        oauthClient(req).generateAuthUrl({
             scope: ['openid', 'email', 'profile'],
             state,
             nonce,
@@ -96,7 +156,7 @@ router.get('/callback', async (req, res) => {
         }
         res.clearCookie(STATE_COOKIE, stateCookieOptions) // a state works once
 
-        const client = oauthClient()
+        const client = oauthClient(req)
         const { tokens } = await client.getToken(code)
         const ticket = await client.verifyIdToken({ idToken: tokens.id_token, audience: config.google.clientId })
         const profile = ticket.getPayload()
