@@ -44,22 +44,23 @@ export { IDENTITY_COOKIE }
 const googleEnabled = () => Boolean(config.google.clientId && config.google.clientSecret)
 const isLocalOrigin = (origin) => ['localhost', '127.0.0.1'].includes(new URL(origin).hostname)
 
-export const callbackUrl = () => {
-    if (config.google.callbackUrl) {
-        const url = new URL(config.google.callbackUrl)
-        // Forgot the path (just the site address)? Add it, so a half-filled env var still works.
-        if (url.pathname === '/') url.pathname = '/api/auth/google/callback'
-        return url.toString()
+// The API host Render gives this service (e.g. https://orbit-motors.onrender.com). Render sets it automatically.
+const apiOrigin = (() => {
+    try {
+        return process.env.RENDER_EXTERNAL_URL ? new URL(process.env.RENDER_EXTERNAL_URL).origin : ''
+    } catch {
+        return ''
     }
+})()
 
-    const origins = config.clientOrigins.flatMap((o) => {
+const fromClientOrigins = () => {
+    const origin = config.clientOrigins.find((o) => {
         try {
-            return [new URL(o).origin]
+            return isProd ? !isLocalOrigin(o) && o !== apiOrigin : isLocalOrigin(o)
         } catch {
-            return []
+            return false
         }
     })
-    const origin = origins.find((o) => (isProd ? !isLocalOrigin(o) : isLocalOrigin(o)))
     if (!origin) {
         throw new Error(
             isProd
@@ -68,6 +69,31 @@ export const callbackUrl = () => {
         )
     }
     return new URL('/api/auth/google/callback', origin).toString()
+}
+
+export const callbackUrl = () => {
+    if (config.google.callbackUrl) {
+        const url = new URL(config.google.callbackUrl)
+        // Forgot the path (just the site address)? Add it, so a half-filled env var still works.
+        if (url.pathname === '/') url.pathname = '/api/auth/google/callback'
+        // A callback on the API's own host can never work: sign-in starts on the frontend site (Vercel), so the
+        // session cookie lives there, and the API host serves no pages. Use the frontend site instead.
+        if (isProd && apiOrigin && url.origin === apiOrigin) {
+            console.warn(`GOOGLE_CALLBACK_URL points at the API host (${apiOrigin}); using the frontend URL from CLIENT_ORIGIN instead.`)
+            return fromClientOrigins()
+        }
+        return url.toString()
+    }
+    return fromClientOrigins()
+}
+
+/** A page of the website, as an absolute URL on the same site the sign-in used (the API host has no pages). */
+const appUrl = (path) => {
+    try {
+        return new URL(path, new URL(callbackUrl()).origin).toString()
+    } catch {
+        return path
+    }
 }
 
 const oauthClient = () => new google.auth.OAuth2(config.google.clientId, config.google.clientSecret, callbackUrl())
@@ -93,7 +119,7 @@ export const readGoogleIdentity = (req) => {
 const fail = (res, code, detail) => {
     res.clearCookie(STATE_COOKIE, stateCookieOptions)
     const extra = detail && !isProd ? `&detail=${encodeURIComponent(String(detail).slice(0, 200))}` : ''
-    res.redirect(`/login?error=${code}${extra}`)
+    res.redirect(appUrl(`/login?error=${code}${extra}`))
 }
 
 router.use((_req, res, next) => {
@@ -170,7 +196,7 @@ router.get('/callback', async (req, res) => {
             if (user.role !== 'customer') return fail(res, 'staff_account')
             res.clearCookie(IDENTITY_COOKIE, identityCookieOptions)
             startSession(res, user)
-            return res.redirect('/home')
+            return res.redirect(appUrl('/home'))
         }
 
         // New customer: remember who they are, then collect their details on /register.
@@ -180,7 +206,7 @@ router.get('/callback', async (req, res) => {
             { subject: profile.sub, algorithm: 'HS256', expiresIn: Math.floor(TWENTY_MIN / 1000) },
         )
         res.cookie(IDENTITY_COOKIE, identity, { ...identityCookieOptions, maxAge: TWENTY_MIN })
-        res.redirect('/register')
+        res.redirect(appUrl('/register'))
     } catch (err) {
         console.error('Google sign-in failed:', err.message)
         const msg = String(err?.message ?? '')
