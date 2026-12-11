@@ -53,17 +53,20 @@ const apiOrigin = (() => {
     }
 })()
 
+// On Render this is true even if NODE_ENV is not "production".
+const deployed = isProd || Boolean(apiOrigin)
+
 const fromClientOrigins = () => {
     const origin = config.clientOrigins.find((o) => {
         try {
-            return isProd ? !isLocalOrigin(o) && o !== apiOrigin : isLocalOrigin(o)
+            return deployed ? !isLocalOrigin(o) && o !== apiOrigin : isLocalOrigin(o)
         } catch {
             return false
         }
     })
     if (!origin) {
         throw new Error(
-            isProd
+            deployed
                 ? 'Set GOOGLE_CALLBACK_URL, or add your deployed frontend URL to CLIENT_ORIGIN'
                 : 'Set GOOGLE_CALLBACK_URL, or add http://localhost:5173 to CLIENT_ORIGIN',
         )
@@ -78,7 +81,7 @@ export const callbackUrl = () => {
         if (url.pathname === '/') url.pathname = '/api/auth/google/callback'
         // A callback on the API's own host can never work: sign-in starts on the frontend site (Vercel), so the
         // session cookie lives there, and the API host serves no pages. Use the frontend site instead.
-        if (isProd && apiOrigin && url.origin === apiOrigin) {
+        if (apiOrigin && url.origin === apiOrigin) {
             console.warn(`GOOGLE_CALLBACK_URL points at the API host (${apiOrigin}); using the frontend URL from CLIENT_ORIGIN instead.`)
             return fromClientOrigins()
         }
