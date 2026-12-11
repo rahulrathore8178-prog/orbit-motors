@@ -14,13 +14,32 @@ const secret = (name) => {
 
 const port = Number(process.env.PORT) || 4000
 
+// Frontend origins allowed to call this API (CORS, CSRF check, Google callback).
+// Each entry is cleaned to a bare origin, so "https://site.app/" or "https://site.app/login" still match.
+// Outside production the local Vite dev server is always allowed, so a deployed-only CLIENT_ORIGIN
+// can never lock you out of localhost.
+function allowedOrigins() {
+  const clean = (o) => {
+    try {
+      return new URL(o.trim()).origin
+    } catch {
+      return null
+    }
+  }
+  const fromEnv = (process.env.CLIENT_ORIGIN || 'http://localhost:5173,https://orbit-motors.vercel.app')
+    .split(',')
+    .map(clean)
+    .filter(Boolean)
+  const dev = isProd ? [] : ['http://localhost:5173', 'http://127.0.0.1:5173']
+  // A configured Google callback URL lives on the frontend site, so that site is allowed too.
+  const callback = process.env.GOOGLE_CALLBACK_URL ? [clean(process.env.GOOGLE_CALLBACK_URL)].filter(Boolean) : []
+  return [...new Set([...fromEnv, ...dev, ...callback])]
+}
+
 export const config = {
   port,
   mongoUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/orbit-motors',
-  clientOrigins: (process.env.CLIENT_ORIGIN || 'http://localhost:5173,https://orbit-motors.vercel.app')
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean),
+  clientOrigins: allowedOrigins(),
   // Number of reverse proxies in front of the API; needed for correct client IPs in rate limiting.
   trustProxy: Number(process.env.TRUST_PROXY) || 0,
 
@@ -31,8 +50,7 @@ export const config = {
   razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
   razorpayApiUrl: process.env.RAZORPAY_API_URL || 'https://api.razorpay.com/v1',
 
-  // Sign in with Google (customers). When unset, the callback uses the incoming public
-  // origin, which must also be listed in CLIENT_ORIGIN.
+  // Sign in with Google (customers). callbackUrl is optional; see routes/googleAuth.js for how it is resolved.
   google: {
     clientId: process.env.GOOGLE_CLIENT_ID || '',
     clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',

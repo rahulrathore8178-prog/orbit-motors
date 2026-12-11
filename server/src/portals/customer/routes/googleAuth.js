@@ -11,12 +11,22 @@ import { startSession } from '../../../shared/middleware/auth.js'
  *
  *   GET /api/auth/google           -> sends the browser to Google
  *   GET /api/auth/google/callback  -> Google sends it back here with ?code=
+ *   GET /api/auth/google/status    -> shows the exact callback URL this server uses (for Google Cloud setup)
  *
  * Existing customer  -> signed in, redirected to /home
  * New Google user    -> redirected to /register to add name, phone, car and address
  * Errors             -> redirected to /login?error=<code>
  *
- * All redirects are relative, so they land on whichever site the browser used (Vite in development, Vercel in production).
+ * WHO DECIDES THE CALLBACK URL: this server, and nothing else. The frontend never sends it.
+ * The URL must be on the FRONTEND's address (Vite in development, Vercel in production), because that is where
+ * the browser lives: the session cookie then belongs to the site the customer is on, and the redirects below
+ * (/home, /register, /login) land on it. Both Vite and Vercel forward /api/* to this server.
+ *
+ *   1. GOOGLE_CALLBACK_URL, if set      (use it to force one exact URL)
+ *   2. otherwise built from CLIENT_ORIGIN: the first non-localhost origin in production, the first localhost origin in development
+ *
+ * The URL is NEVER guessed from request headers: they differ between the sign-in request and Google's callback
+ * (Vercel/Render rewrites, proxies), and Google rejects the sign-in if the two requests use different URLs.
  */
 
 const router = Router()
@@ -32,68 +42,35 @@ export const identityCookieOptions = { ...cookieBase, path: '/api/auth' }
 export { IDENTITY_COOKIE }
 
 const googleEnabled = () => Boolean(config.google.clientId && config.google.clientSecret)
-const callbackUrl = (req) => {
-    if (config.google.callbackUrl) return config.google.callbackUrl
+const isLocalOrigin = (origin) => ['localhost', '127.0.0.1'].includes(new URL(origin).hostname)
 
-    const forwardedHost = req.get('x-forwarded-host')?.split(',')[0].trim()
-    const forwardedProtocol = req.get('x-forwarded-proto')?.split(',')[0].trim()
-    const requestOrigin = (host, protocol) => {
-        if (!host || !['http', 'https'].includes(protocol)) return null
-        try {
-            return new URL(`${protocol}://${host}`).origin
-        } catch {
-            return null
-        }
+export const callbackUrl = () => {
+    if (config.google.callbackUrl) {
+        const url = new URL(config.google.callbackUrl)
+        // Forgot the path (just the site address)? Add it, so a half-filled env var still works.
+        if (url.pathname === '/') url.pathname = '/api/auth/google/callback'
+        return url.toString()
     }
-    const allowedOrigins = config.clientOrigins.flatMap((clientOrigin) => {
+
+    const origins = config.clientOrigins.flatMap((o) => {
         try {
-            return [new URL(clientOrigin).origin]
+            return [new URL(o).origin]
         } catch {
             return []
         }
     })
-    const allowedOrigin = (origin) => allowedOrigins.find((allowed) => allowed === origin)
-    const refererOrigin = (() => {
-        try {
-            return req.get('referer') ? new URL(req.get('referer')).origin : null
-        } catch {
-            return null
-        }
-    })()
-    const publicOrigin =
-        allowedOrigin(req.get('origin')) ||
-        allowedOrigin(refererOrigin) ||
-        allowedOrigin(requestOrigin(forwardedHost, forwardedProtocol)) ||
-        allowedOrigin(requestOrigin(req.get('host'), req.protocol))
-
-    let origin = publicOrigin
+    const origin = origins.find((o) => (isProd ? !isLocalOrigin(o) : isLocalOrigin(o)))
     if (!origin) {
-        const apiHost = (() => {
-            try {
-                return new URL(requestOrigin(req.get('host'), req.protocol)).hostname
-            } catch {
-                return null
-            }
-        })()
-        const sameHostOrigins = allowedOrigins.filter((allowed) => new URL(allowed).hostname === apiHost)
-        if (sameHostOrigins.length === 1) origin = sameHostOrigins[0]
+        throw new Error(
+            isProd
+                ? 'Set GOOGLE_CALLBACK_URL, or add your deployed frontend URL to CLIENT_ORIGIN'
+                : 'Set GOOGLE_CALLBACK_URL, or add http://localhost:5173 to CLIENT_ORIGIN',
+        )
     }
-
-    if (!origin) {
-        const fallbackOrigins = allowedOrigins.filter((allowed) => {
-            const hostname = new URL(allowed).hostname
-            const isLocal = hostname === 'localhost' || hostname === '127.0.0.1'
-            return isProd ? !isLocal : isLocal
-        })
-        if (fallbackOrigins.length === 1) origin = fallbackOrigins[0]
-    }
-
-    if (!origin) throw new Error('Unable to determine a unique frontend origin from CLIENT_ORIGIN')
-
     return new URL('/api/auth/google/callback', origin).toString()
 }
-const oauthClient = (req) =>
-    new google.auth.OAuth2(config.google.clientId, config.google.clientSecret, callbackUrl(req))
+
+const oauthClient = () => new google.auth.OAuth2(config.google.clientId, config.google.clientSecret, callbackUrl())
 
 const sameString = (a, b) => {
     const x = Buffer.from(String(a))
@@ -111,9 +88,12 @@ export const readGoogleIdentity = (req) => {
     }
 }
 
-const fail = (res, code) => {
+// Always sends the customer back to /login with a code the page turns into a readable message.
+// `detail` (the raw reason) is only added outside production, so setup problems are obvious on screen.
+const fail = (res, code, detail) => {
     res.clearCookie(STATE_COOKIE, stateCookieOptions)
-    res.redirect(`/login?error=${code}`)
+    const extra = detail && !isProd ? `&detail=${encodeURIComponent(String(detail).slice(0, 200))}` : ''
+    res.redirect(`/login?error=${code}${extra}`)
 }
 
 router.use((_req, res, next) => {
@@ -121,22 +101,31 @@ router.use((_req, res, next) => {
     next()
 })
 
-router.get('/', (req, res) => {
-    if (!googleEnabled()) return res.redirect('/login?error=google_disabled')
+// Setup helper: open /api/auth/google/status and register the "callbackUrl" it shows in Google Cloud.
+router.get('/status', (_req, res) => {
+    try {
+        res.json({ enabled: googleEnabled(), callbackUrl: callbackUrl() })
+    } catch (err) {
+        res.status(500).json({ enabled: googleEnabled(), error: err.message })
+    }
+})
 
-    const state = randomBytes(24).toString('hex')
-    const nonce = randomBytes(24).toString('hex')
-    const proof = jwt.sign({ state, nonce, purpose: 'google-state' }, config.jwtSecret, { algorithm: 'HS256', expiresIn: '10m' })
-    res.cookie(STATE_COOKIE, proof, { ...stateCookieOptions, maxAge: TEN_MIN })
+router.get('/', (_req, res) => {
+    if (!googleEnabled()) return fail(res, 'google_disabled')
+    try {
+        const state = randomBytes(24).toString('hex')
+        const nonce = randomBytes(24).toString('hex')
+        const proof = jwt.sign({ state, nonce, purpose: 'google-state' }, config.jwtSecret, { algorithm: 'HS256', expiresIn: '10m' })
+        const client = oauthClient()
+        const url = client.generateAuthUrl({ scope: ['openid', 'email', 'profile'], state, nonce, prompt: 'select_account' })
 
-    res.redirect(
-        oauthClient(req).generateAuthUrl({
-            scope: ['openid', 'email', 'profile'],
-            state,
-            nonce,
-            prompt: 'select_account',
-        }),
-    )
+        res.cookie(STATE_COOKIE, proof, { ...stateCookieOptions, maxAge: TEN_MIN })
+        if (!isProd) console.log(`[google] redirect_uri = ${callbackUrl()}`)
+        res.redirect(url)
+    } catch (err) {
+        console.error('Google sign-in could not start:', err.message)
+        fail(res, 'google_config', err.message)
+    }
 })
 
 router.get('/callback', async (req, res) => {
@@ -148,7 +137,7 @@ router.get('/callback', async (req, res) => {
         try {
             saved = jwt.verify(req.cookies?.[STATE_COOKIE], config.jwtSecret, { algorithms: ['HS256'] })
         } catch {
-            return fail(res, 'google_failed')
+            return fail(res, 'google_session') // cookie missing or expired: blocked cookies, or the sign-in took too long
         }
         const { code, state } = req.query
         if (saved.purpose !== 'google-state' || typeof code !== 'string' || typeof state !== 'string' || !sameString(saved.state, state)) {
@@ -156,7 +145,7 @@ router.get('/callback', async (req, res) => {
         }
         res.clearCookie(STATE_COOKIE, stateCookieOptions) // a state works once
 
-        const client = oauthClient(req)
+        const client = oauthClient()
         const { tokens } = await client.getToken(code)
         const ticket = await client.verifyIdToken({ idToken: tokens.id_token, audience: config.google.clientId })
         const profile = ticket.getPayload()
@@ -194,7 +183,13 @@ router.get('/callback', async (req, res) => {
         res.redirect('/register')
     } catch (err) {
         console.error('Google sign-in failed:', err.message)
-        fail(res, 'google_failed')
+        const msg = String(err?.message ?? '')
+        const code = /redirect_uri_mismatch|invalid_client|unauthorized_client/i.test(msg)
+            ? 'google_config'
+            : /invalid_grant/i.test(msg)
+                ? 'google_session'
+                : 'google_failed'
+        fail(res, code, msg)
     }
 })
 
