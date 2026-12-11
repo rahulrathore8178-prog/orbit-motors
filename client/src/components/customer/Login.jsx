@@ -14,6 +14,8 @@ const GOOGLE_ERRORS = {
     google_denied: 'Google sign-in was cancelled. Try again whenever you are ready.',
     google_failed: 'Google sign-in did not work. Please try again.',
     google_unverified: 'Your Google email is not verified, so we cannot use it.',
+    google_session: 'Your sign-in expired or cookies are blocked. Please try again.',
+    google_config: 'Google sign-in is not set up correctly on the server. Please try again later.',
     google_disabled: 'Google sign-in is not available right now. Please try again later.',
     staff_account: 'That email belongs to a staff account. Please use a different Google account.',
 }
@@ -71,7 +73,9 @@ export default function Login() {
     const [params] = useSearchParams()
     const { state } = useLocation()
     const { busy, start } = useGoogleStart()
-    const error = state?.notice ?? GOOGLE_ERRORS[params.get('error')] ?? ''
+    const code = params.get('error')
+    const error = state?.notice ?? (code ? GOOGLE_ERRORS[code] ?? 'Something went wrong. Please try again.' : '')
+    const detail = code ? params.get('detail') : '' // only present outside production
 
     return (
         <AuthShell
@@ -89,6 +93,7 @@ export default function Login() {
                 {error && (
                     <p role="alert" className="mt-5 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
                         {error}
+                        {detail && <span className="mt-1 block break-words font-mono text-xs text-red-300/70">{detail}</span>}
                     </p>
                 )}
 
