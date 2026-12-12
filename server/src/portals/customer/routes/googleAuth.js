@@ -79,6 +79,8 @@ export const callbackUrl = () => {
         const url = new URL(config.google.callbackUrl)
         // Forgot the path (just the site address)? Add it, so a half-filled env var still works.
         if (url.pathname === '/') url.pathname = '/api/auth/google/callback'
+        // Local Vite speaks plain http, so https://localhost can never work: fix it instead of failing in the browser.
+        if (!deployed && url.protocol === 'https:' && isLocalOrigin(url.origin)) url.protocol = 'http:'
         // A callback on the API's own host can never work: sign-in starts on the frontend site (Vercel), so the
         // session cookie lives there, and the API host serves no pages. Use the frontend site instead.
         if (apiOrigin && url.origin === apiOrigin) {

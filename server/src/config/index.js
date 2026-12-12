@@ -21,7 +21,10 @@ const port = Number(process.env.PORT) || 4000
 function allowedOrigins() {
   const clean = (o) => {
     try {
-      return new URL(o.trim()).origin
+      const url = new URL(o.trim())
+      // The local Vite dev server speaks plain http. An https://localhost address can never work, so fix it.
+      if (!isProd && url.protocol === 'https:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1')) url.protocol = 'http:'
+      return url.origin
     } catch {
       return null
     }
