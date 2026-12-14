@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Icon, Img, PrimaryButton, GhostButton } from '../ui'
 import { IMAGES } from '../../data'
-import { api } from '../../api'
 import { useCatalog } from '../../catalog'
 import { dayLabel } from '../../dates'
 import { categories, services, offers, tips, referral, faqs, supportChannels } from '../../utils/customerDummy'
 import { useAuth } from '../../auth'
+import { useDispatch, useSelector } from 'react-redux'
+import { fetchBookings, selectBookings, selectBookingsError } from '../../redux/slices/bookingsSlice'
 import BookingModal from './BookingModal'
+import { AddAddressSheet, AddCarSheet } from './QuickAdd'
+import ServiceStatusCard, { openBookings } from './ServiceStatusCard'
 
 const inr = (n) => '₹' + Math.round(n).toLocaleString('en-IN')
 const fmtDate = (iso) =>
@@ -119,7 +122,7 @@ function Chip({ icon, children }) {
 }
 
 /* ───────────── Welcome + Rebook ───────────── */
-function Welcome({ user, bookings, today, lastService, upcoming, approvalBookings, runningBookings, upcomingCount, completedCount, defaultCar, defaultAddress, onBook }) {
+function Welcome({ user, bookings, today, lastService, open, upcomingCount, completedCount, defaultCar, defaultAddress, onBook }) {
     const firstName = user.name.split(' ')[0]
     const loading = bookings === null
 
@@ -135,9 +138,11 @@ function Welcome({ user, bookings, today, lastService, upcoming, approvalBooking
                     {greeting()}, <span className="text-teal-brand">{firstName}.</span>
                 </h1>
                 <p className="mt-3 max-w-xl text-base text-ink/65 sm:text-lg">
-                    {lastService
-                        ? 'Ready for another spotless drive? Pick up right where you left off.'
-                        : 'Your car and address are saved. Pick a wash and a time, and we will come to you.'}
+                    {open.length
+                        ? 'Here is where your booking stands.'
+                        : lastService
+                            ? 'Ready for another spotless drive? Pick up right where you left off.'
+                            : 'Your car and address are saved. Pick a wash and a time, and we will come to you.'}
                 </p>
             </div>
 
@@ -145,6 +150,8 @@ function Welcome({ user, bookings, today, lastService, upcoming, approvalBooking
                 {/* Main card: rebook when there is a last wash, otherwise a first-booking prompt */}
                 {loading ? (
                     <div className="glass-strong min-h-[22rem] animate-pulse rounded-3xl sm:rounded-[2rem]" />
+                ) : open.length ? (
+                    <ServiceStatusCard bookings={open} today={today} />
                 ) : (
                     <div className="glass-strong animate-fade-up relative isolate min-w-0 overflow-hidden rounded-3xl p-5 [animation-delay:0.1s] sm:rounded-[2rem] sm:p-7 lg:p-9">
                         <div className="pointer-events-none absolute inset-0">
@@ -227,62 +234,6 @@ function Welcome({ user, bookings, today, lastService, upcoming, approvalBooking
 
                 {/* Side column: stacks on phones, 2-up on tablets, stacked again on desktop */}
                 <div className="grid min-w-0 gap-5 sm:gap-6 md:grid-cols-2 lg:grid-cols-1 [&>*:only-child]:col-span-full">
-                    {approvalBookings.map((booking) => (
-                        <div key={booking.code} className="glass-strong animate-fade-up rounded-3xl border border-teal-brand/25 p-5 [animation-delay:0.15s] sm:p-6">
-                            <span className="text-xs font-bold uppercase tracking-widest text-teal-brand">Your approval needed</span>
-                            <h3 className="mt-4 text-xl font-bold">{booking.serviceName}</h3>
-                            <p className="mt-2 text-sm text-ink/60">{booking.carLabel} · {dayLabel(booking.date, today)}</p>
-                            <Link to="/my-bookings" className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-teal-brand">
-                                Review the completed wash <Icon name="ArrowRight" className="h-4 w-4" />
-                            </Link>
-                        </div>
-                    ))}
-                    {runningBookings.map((booking) => (
-                        <div key={booking.code} className="glass-strong animate-fade-up rounded-3xl border border-indigo-400/25 p-5 sm:p-6">
-                            <span className="text-xs font-bold uppercase tracking-widest text-indigo-300">Service in progress</span>
-                            <h3 className="mt-4 text-xl font-bold">{booking.serviceName}</h3>
-                            <p className="mt-2 text-sm text-ink/60">{booking.carLabel} · {dayLabel(booking.date, today)}</p>
-                            <Link to="/my-bookings" className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-teal-brand">
-                                Track your service <Icon name="ArrowRight" className="h-4 w-4" />
-                            </Link>
-                        </div>
-                    ))}
-                    {upcoming && (
-                        <div className="glass-strong animate-fade-up rounded-3xl p-5 [animation-delay:0.2s] sm:p-6">
-                            <div className="flex items-center justify-between gap-2">
-                                <span className="text-xs font-bold uppercase tracking-widest text-ink/60">Upcoming</span>
-                                <span className="flex items-center gap-2 rounded-full bg-teal-brand/10 px-3 py-1 text-xs font-bold capitalize text-teal-brand">
-                                    <span className="relative flex h-2 w-2">
-                                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-teal-brand opacity-70" />
-                                        <span className="relative inline-flex h-2 w-2 rounded-full bg-teal-brand" />
-                                    </span>
-                                    {upcoming.status}
-                                </span>
-                            </div>
-                            <h3 className="mt-4 text-xl font-bold">{upcoming.serviceName}</h3>
-                            <div className="mt-3 space-y-2 text-sm text-ink/70">
-                                <p className="flex items-center gap-2">
-                                    <Icon name="Calendar" className="h-4 w-4 shrink-0 text-teal-brand" /> {dayLabel(upcoming.date, today)}, {upcoming.slotLabel}
-                                </p>
-                                <p className="flex items-center gap-2">
-                                    <Icon name="MapPin" className="h-4 w-4 shrink-0 text-teal-brand" />
-                                    <span className="min-w-0 break-words">{upcoming.address}</span>
-                                </p>
-                                {upcoming.servicemanName && (
-                                    <p className="flex items-center gap-2">
-                                        <Icon name="User" className="h-4 w-4 shrink-0 text-teal-brand" /> {upcoming.servicemanName}
-                                    </p>
-                                )}
-                            </div>
-                            <Link
-                                to="/my-bookings"
-                                className="mt-5 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-teal-brand transition hover:gap-2.5"
-                            >
-                                Manage booking <Icon name="ArrowRight" className="h-4 w-4" />
-                            </Link>
-                        </div>
-                    )}
-
                     {defaultAddress && (
                         <div className="glass-strong animate-fade-up rounded-3xl p-5 [animation-delay:0.3s] sm:p-6">
                             <span className="text-xs font-bold uppercase tracking-widest text-ink/60">We will come to</span>
@@ -443,10 +394,22 @@ function CarCard({ car, onRename, onBook }) {
     )
 }
 
-function Garage({ user, onRename, onBook }) {
+const AddButton = ({ onClick, children }) => (
+    <button type="button" onClick={onClick} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-teal-brand/40 bg-teal-brand/10 px-4 text-sm font-bold text-teal-brand transition hover:bg-teal-brand/20 active:scale-95">
+        <span aria-hidden="true" className="text-lg leading-none">+</span> {children}
+    </button>
+)
+
+function Garage({ user, onRename, onBook, onAddCar, onAddAddress }) {
     return (
         <section id="garage" className="scroll-mt-28 pt-16 sm:pt-24">
-            <SectionHead eyebrow="Saved for you" title="Your garage" />
+            <div className="mb-6 flex items-end justify-between gap-3 sm:mb-8">
+                <div className="min-w-0">
+                    <span className="text-xs font-bold uppercase tracking-widest text-teal-brand">Saved for you</span>
+                    <h2 className="mt-2 text-[1.65rem] font-extrabold leading-tight tracking-tight sm:text-4xl">Your garage</h2>
+                </div>
+                {user.cars.length < 10 && <AddButton onClick={onAddCar}>Add car</AddButton>}
+            </div>
 
             {user.cars.length === 0 ? (
                 <div className="glass-strong rounded-3xl p-8 text-center text-ink/65">No cars saved yet.</div>
@@ -460,41 +423,42 @@ function Garage({ user, onRename, onBook }) {
                 </div>
             )}
 
-            {user.addresses.length > 0 && (
-                <Reveal className="mt-10">
-                    <h3 className="mb-4 text-lg font-bold">Saved addresses</h3>
-                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                        {user.addresses.map((a) => (
-                            <div key={a.id} className="glass flex min-w-0 gap-4 rounded-2xl p-4 sm:p-5">
-                                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-teal-brand/10">
-                                    <Icon name="MapPin" className="h-5 w-5 text-teal-brand" />
-                                </span>
-                                <div className="min-w-0">
-                                    <p className="flex items-center gap-2 font-bold">
-                                        {a.label}
-                                        {a.isDefault && (
-                                            <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase text-ink/70">Default</span>
-                                        )}
-                                    </p>
-                                    <p className="mt-1 break-words text-sm text-ink/60">
-                                        {addressLine(a)}, {a.city}
-                                    </p>
-                                    {a.location && (
-                                        <a
-                                            href={mapsUrl(a.location)}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="mt-2 inline-block text-sm font-semibold text-teal-brand hover:underline"
-                                        >
-                                            View on Google Maps
-                                        </a>
+            <Reveal className="mt-10">
+                <div className="mb-4 flex items-center justify-between gap-3">
+                    <h3 className="text-lg font-bold">Saved addresses</h3>
+                    {user.addresses.length < 10 && <AddButton onClick={onAddAddress}>Add address</AddButton>}
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    {user.addresses.map((a) => (
+                        <div key={a.id} className="glass flex min-w-0 gap-4 rounded-2xl p-4 sm:p-5">
+                            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-teal-brand/10">
+                                <Icon name="MapPin" className="h-5 w-5 text-teal-brand" />
+                            </span>
+                            <div className="min-w-0">
+                                <p className="flex items-center gap-2 font-bold">
+                                    {a.label}
+                                    {a.isDefault && (
+                                        <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase text-ink/70">Default</span>
                                     )}
-                                </div>
+                                </p>
+                                <p className="mt-1 break-words text-sm text-ink/60">
+                                    {addressLine(a)}, {a.city}
+                                </p>
+                                {a.location && (
+                                    <a
+                                        href={mapsUrl(a.location)}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="mt-2 inline-block text-sm font-semibold text-teal-brand hover:underline"
+                                    >
+                                        View on Google Maps
+                                    </a>
+                                )}
                             </div>
-                        ))}
-                    </div>
-                </Reveal>
-            )}
+                        </div>
+                    ))}
+                </div>
+            </Reveal>
         </section>
     )
 }
@@ -794,28 +758,11 @@ export default function CustomerHome({ update }) {
     const navigate = useNavigate()
     const { services: catalogServices, today } = useCatalog()
     const { user, renameCar } = useAuth()
-    const [bookings, setBookings] = useState(null) // null = still loading
-    const [bookingsError, setBookingsError] = useState('')
+    const dispatch = useDispatch()
+    const bookings = useSelector(selectBookings) // null = still loading
+    const bookingsError = useSelector(selectBookingsError)
     const [sheet, setSheet] = useState(null) // null = closed, object = prefill
-
-    useEffect(() => {
-        let off = false
-        api
-            .myBookings()
-            .then((list) => {
-                if (off) return
-                setBookings(list)
-                setBookingsError('')
-            })
-            .catch((e) => {
-                if (off) return
-                setBookings([])
-                setBookingsError(e.message)
-            })
-        return () => {
-            off = true
-        }
-    }, [])
+    const [adding, setAdding] = useState(null) // 'car' | 'address'
 
     if (!user) return null
 
@@ -826,37 +773,11 @@ export default function CustomerHome({ update }) {
 
     const list = bookings ?? []
     const completed = list.filter((b) => b.status === 'completed').sort((a, b) => b.date.localeCompare(a.date))
-    const approvalBookings = list.filter((b) => b.stage === 'awaiting_approval')
-    const runningBookings = list.filter((b) => b.stage === 'ongoing')
-    const upcomingList = list
-        .filter((b) => ['booked', 'assigned'].includes(b.stage) && b.date >= today)
-        .sort((a, b) => a.date.localeCompare(b.date))
-
-    // Prefills the booking with the chosen (or default) car and address, then jumps to the booking section.
-    // Picks that don't exist in the real catalog are dropped, so a stale id never breaks the form.
-    // const onBook = (patch = {}) => {
-    //     const car = patch.car ?? defaultCar
-    //     const addr = patch.address ?? defaultAddress
-    //     const next = {}
-    //     if (patch.serviceId && catalogServices.some((s) => s.id === patch.serviceId)) next.serviceId = patch.serviceId
-    //     if (car) {
-    //         next.brandId = car.brandId
-    //         next.modelId = car.modelId
-    //     }
-    //     const text = patch.addressText ?? (addr ? addressLine(addr) : '')
-    //     if (text) next.address = text
-    //     // car known: skip straight to package (or to the slot if the package is already chosen)
-    //     next.step = !car ? 0 : next.serviceId ? 3 : 2
-    //     update(next)
-    //     navigate('/#booking')
-    // }
+    const open = openBookings(list, today)
+    const upcomingList = open.filter((b) => ['booked', 'assigned'].includes(b.stage))
 
     const onBook = (patch = {}) => setSheet(patch)
-    const refreshBookings = () =>
-        api.myBookings().then((list) => {
-            setBookings(list)
-            setBookingsError('')
-        }).catch((e) => setBookingsError(e.message))
+    const refreshBookings = () => dispatch(fetchBookings())
 
     return (
         <main className="pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-[calc(6rem_+_env(safe-area-inset-top))] sm:pt-[calc(7rem_+_env(safe-area-inset-top))] lg:pt-[calc(8rem_+_env(safe-area-inset-top))]">
@@ -871,22 +792,23 @@ export default function CustomerHome({ update }) {
                     bookings={bookings}
                     today={today}
                     lastService={completed[0]}
-                    upcoming={upcomingList[0]}
-                    approvalBookings={approvalBookings}
-                    runningBookings={runningBookings}
+                    open={open}
                     upcomingCount={upcomingList.length}
                     completedCount={completed.length}
                     defaultCar={defaultCar}
                     defaultAddress={defaultAddress}
                     onBook={onBook}
                 />
-                <Garage user={{ ...user, cars, addresses }} onRename={renameCar} onBook={onBook} />
+                <Garage user={{ ...user, cars, addresses }} onRename={renameCar} onBook={onBook} onAddCar={() => setAdding('car')} onAddAddress={() => setAdding('address')} />
                 <ServiceGrid onBook={onBook} />
                 <Offers />
                 <HistoryAndTips history={completed.slice(0, 4)} loading={bookings === null} onBook={onBook} />
                 <Referral />
                 <Help />
             </div>
+
+            {adding === 'car' && <AddCarSheet onClose={() => setAdding(null)} />}
+            {adding === 'address' && <AddAddressSheet onClose={() => setAdding(null)} />}
 
             {sheet && (
                 <BookingModal

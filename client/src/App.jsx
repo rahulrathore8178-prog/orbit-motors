@@ -18,6 +18,7 @@ import ProtectedRoute, { GuestOnly } from './utils/ProtectedRoute'
 import BecomePartner from './components/servicepartner/BecomePartner'
 import Login from './components/customer/Login'
 import Register from './components/customer/Register'
+import LiveService from './components/customer/LiveService'
 
 const blankBooking = (catalog, user) => ({
   carId: catalog.cars.some((c) => c.id === 'creta') ? 'creta' : catalog.cars[0]?.id,
@@ -104,7 +105,7 @@ function Site({ catalog }) {
                   <StepsStrip />
                   <TrustStrip />
                   <HowItWorks />
-                  <BookingGate   />
+                  <BookingGate />
                   <Reviews />
                   <Banner />
                 </main>
@@ -140,6 +141,7 @@ function Site({ catalog }) {
           <Route path="*" element={<Message title="Page not found" />} />
         </Routes>
         <Footer />
+        {user?.role !== 'admin' && user && <LiveService key={user.id} />}
       </div>
     </CatalogContext.Provider>
   )

@@ -37,7 +37,7 @@ function Stepper({ step }) {
                         <span className={`hidden text-sm font-semibold sm:block ${i <= step ? '' : 'text-ink/50'}`}>{label}</span>
                     </span>
                     {i < STEPS.length - 1 && (
-                        <span className={`mx-3 h-0.5 flex-1 rounded ${i < step ? 'bg-teal-brand' : 'bg-white/10'}`} />
+                        <span className={`mx-2 h-0.5 sm:mx-3 flex-1 rounded ${i < step ? 'bg-teal-brand' : 'bg-white/10'}`} />
                     )}
                 </li>
             ))}
@@ -184,7 +184,7 @@ export default function Register() {
             text="Three quick steps, once. After this, booking a wash is just pick a package and a time."
             points={POINTS}
         >
-            <div className="glass-strong rounded-3xl p-6 sm:p-8">
+            <div className="glass-strong min-w-0 rounded-3xl p-4 sm:p-8">
                 <Stepper step={step} />
 
                 <div key={step} className="animate-slide-in">

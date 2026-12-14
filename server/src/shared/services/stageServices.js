@@ -28,20 +28,14 @@ export async function advanceStage({ bookingCode, to, from, actor, note, set, in
         throw new HttpError(409, `This service is "${current.stage}", so it can't move to "${to}" right now`)
     }
 
-    // Cash/UPI collected at the doorstep counts as paid once the customer has approved the work.
-    if (to === 'completed') {
-        booking =
-            (await Booking.findOneAndUpdate(
-                { _id: booking._id, paymentMethod: 'on_service', paymentStatus: 'unpaid' },
-                { paymentStatus: 'paid' },
-                { returnDocument: 'after' },
-            )) ?? booking
-    }
-
     // The job is created by dispatch (assign) and withdrawn by cancelJob, so only the working stages touch it here.
     const status = jobStatus ?? JOB_STATUS_FOR[to]
     const job = status
-        ? await Job.findOneAndUpdate({ bookingCode }, { $set: { status, ...jobSet } }, { returnDocument: 'after' })
+        ? await Job.findOneAndUpdate(
+              { bookingCode },
+              { $set: { status, ...(to === 'completed' && { settledAt: new Date() }), ...jobSet } },
+              { returnDocument: 'after' },
+          )
         : null
     console.log(`[stage] ${bookingCode} -> ${to} by ${actor.type}${actor.name ? ` (${actor.name})` : ''}`)
     return { booking, job }

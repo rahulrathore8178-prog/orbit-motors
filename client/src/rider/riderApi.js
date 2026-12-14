@@ -157,5 +157,7 @@ export const riderApi = {
 
   startJob: (id) => post(`/jobs/${encodeURIComponent(id)}/start`),
 
+  confirmCash: (id, received) => post(`/jobs/${encodeURIComponent(id)}/confirm-cash`, { received }),
+
   completeJob: (id, note) => post(`/jobs/${encodeURIComponent(id)}/complete`, note ? { note } : {}),
 }

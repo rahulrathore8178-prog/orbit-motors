@@ -117,6 +117,21 @@ export const startJob = async (serviceman, jobId) => {
   return serializeJob(updated);
 };
 
+// Step 3 of 3 (cash only): the rider confirms whether the money actually arrived.
+export const confirmCash = async (serviceman, jobId, { received }) => {
+  const job = await findOwnedJob(jobId, serviceman._id);
+  if (job.status !== JOB_STATUS.CONFIRM_CASH) throw new ApiError(409, 'There is no cash payment waiting for your confirmation on this job');
+  try {
+    const actor = { type: 'rider', name: serviceman.name };
+    const updated = await advanceJob(job, received
+      ? { to: 'completed', from: ['awaiting_cash'], actor, note: 'Cash received', set: { paymentStatus: 'paid', paymentMethod: 'on_service', paidAt: new Date() } }
+      : { to: 'awaiting_payment', from: ['awaiting_cash'], actor, note: 'Rider did not receive the cash', set: { cashDisputed: true } });
+    return serializeJob(updated);
+  } catch (err) {
+    throw asApiError(err);
+  }
+};
+
 // "Job done": needs all 4 "after" photos. The customer then approves (or asks for rework); only approval completes it.
 export const completeJob = async (serviceman, jobId, { note }) => {
   const job = await findOwnedJob(jobId, serviceman._id);

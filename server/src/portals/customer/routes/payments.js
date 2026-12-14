@@ -4,10 +4,15 @@ import { Booking } from '../../../shared/models/Booking.js'
 import { config, paymentsEnabled } from '../../../config/index.js'
 import { asyncHandler, HttpError } from '../../../shared/utils/http.js'
 import { createOrder, verifyPaymentSignature, verifyWebhookSignature } from '../../../shared/utils/razorpay.js'
-import { expireUnpaidBookings, settlePayment } from '../../../shared/services/payments.js'
-import { publicView } from '../utils/views.js'
+import { expireUnpaidBookings, reconcilePayment, settlePayment } from '../../../shared/services/payments.js'
+import { advanceStage } from '../../../shared/services/stageServices.js'
+import { loadUser, requireAuth } from '../../../shared/middleware/auth.js'
+import { viewOne } from '../../../shared/views/bookingView.js'
+import { PAYABLE_STAGES } from '../../../shared/stages.js'
+import { withLock } from '../../../shared/utils/lock.js'
 
 const router = Router()
+router.use(loadUser, requireAuth)
 
 const codeInput = z.object({ code: z.string().regex(/^OM-[A-Z2-9]{6}$/) })
 const verifyInput = codeInput.extend({
@@ -17,7 +22,13 @@ const verifyInput = codeInput.extend({
 })
 
 function requirePayments() {
-  if (!paymentsEnabled) throw new HttpError(503, 'Online payment is not available right now')
+  if (!paymentsEnabled) throw new HttpError(503, 'Online payment is not available right now. You can pay in cash.')
+}
+
+async function ownBooking(req, code) {
+  const booking = await Booking.findOne({ code, user: req.user._id })
+  if (!booking) throw new HttpError(404, 'Booking not found')
+  return booking
 }
 
 router.post(
@@ -27,26 +38,44 @@ router.post(
     const { code } = codeInput.parse(req.body)
     await expireUnpaidBookings()
 
-    const booking = await Booking.findOne({ code })
-    if (!booking) throw new HttpError(404, 'Booking not found')
-    if (booking.paymentMethod !== 'online' || booking.paymentStatus !== 'unpaid' || booking.status !== 'pending') {
-      throw new HttpError(409, 'This booking is not waiting for payment')
-    }
+    // Locked per booking so two taps (or two tabs) can't create two payable orders.
+    const result = await withLock(`pay:${code}`, async () => {
+      // An earlier attempt may already have gone through: never charge twice.
+      let booking = await reconcilePayment(await ownBooking(req, code))
+      if (booking.paymentStatus === 'paid') return { paid: true, booking: await viewOne(booking, 'customer') }
 
-    if (!booking.razorpayOrderId) {
-      const order = await createOrder({ amountInr: booking.total, receipt: booking.code, notes: { code: booking.code } })
-      booking.razorpayOrderId = order.id
-      await booking.save()
-    }
+      const legacyPrepay = booking.stage === 'booked' && booking.paymentMethod === 'online' && booking.status === 'pending'
+      if (booking.paymentStatus !== 'unpaid' || !(PAYABLE_STAGES.includes(booking.stage) || legacyPrepay)) {
+        throw new HttpError(409, 'This booking is not waiting for payment')
+      }
 
-    res.json({
-      orderId: booking.razorpayOrderId,
-      amount: booking.total * 100,
-      currency: 'INR',
-      keyId: config.razorpayKeyId,
-      description: `${booking.serviceName} \u2022 ${booking.carLabel}`,
-      prefill: { name: booking.customerName, contact: booking.phone },
+      // Switching from cash to online takes the "confirm cash" button away from the rider first.
+      if (booking.stage === 'awaiting_cash') {
+        ;({ booking } = await advanceStage({
+          bookingCode: code,
+          to: 'awaiting_payment',
+          from: ['awaiting_cash'],
+          actor: { type: 'customer', name: req.user.name },
+          note: 'Switched to online payment',
+        }))
+      }
+
+      if (!booking.razorpayOrderId) {
+        const order = await createOrder({ amountInr: booking.total, receipt: booking.code, notes: { code: booking.code } })
+        booking.razorpayOrderId = order.id
+        await booking.save()
+      }
+
+      return {
+        orderId: booking.razorpayOrderId,
+        amount: booking.total * 100,
+        currency: 'INR',
+        keyId: config.razorpayKeyId,
+        description: `${booking.serviceName} • ${booking.carLabel}`,
+        prefill: { name: booking.customerName, contact: booking.phone, email: req.user.email },
+      }
     })
+    res.json(result)
   }),
 )
 
@@ -55,8 +84,8 @@ router.post(
   asyncHandler(async (req, res) => {
     requirePayments()
     const input = verifyInput.parse(req.body)
-    const booking = await Booking.findOne({ code: input.code })
-    if (!booking || booking.razorpayOrderId !== input.razorpay_order_id) throw new HttpError(404, 'Booking not found')
+    const booking = await ownBooking(req, input.code)
+    if (booking.razorpayOrderId !== input.razorpay_order_id) throw new HttpError(404, 'Booking not found')
 
     const valid = verifyPaymentSignature({
       orderId: input.razorpay_order_id,
@@ -69,10 +98,19 @@ router.post(
       orderId: input.razorpay_order_id,
       paymentId: input.razorpay_payment_id,
     })
-    if (refunded) {
-      throw new HttpError(409, 'This booking expired before the payment completed. Your payment is being refunded.')
-    }
-    res.json(publicView(settled))
+    if (refunded) throw new HttpError(409, 'This booking was already closed. Your online payment is being refunded.')
+    res.json(await viewOne(settled, 'customer'))
+  }),
+)
+
+/** "Did my payment go through?" Called when the customer comes back after leaving the payment screen. */
+router.post(
+  '/sync',
+  asyncHandler(async (req, res) => {
+    const { code } = codeInput.parse(req.body)
+    let booking = await ownBooking(req, code)
+    if (paymentsEnabled) booking = await reconcilePayment(booking)
+    res.json(await viewOne(booking, 'customer'))
   }),
 )
 

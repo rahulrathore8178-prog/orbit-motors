@@ -83,7 +83,11 @@ export const api = {
 
   requestRework: (code, note) => request(`/bookings/${encodeURIComponent(code)}/rework`, json('POST', { note })),
 
+  payCash: (code) => request(`/bookings/${encodeURIComponent(code)}/pay-cash`, { method: 'POST' }),
+
   // ----- Payments -----
+  syncPayment: (code) => request('/payments/sync', json('POST', { code })),
+
   createPaymentOrder: (code) => request('/payments/order', json('POST', { code })),
 
   verifyPayment: (body) => request('/payments/verify', json('POST', body)),

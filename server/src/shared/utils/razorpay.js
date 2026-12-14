@@ -2,12 +2,12 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { config } from '../../config/index.js'
 import { HttpError } from './http.js'
 
-async function post(path, body) {
+async function call(method, path, body) {
   const auth = Buffer.from(`${config.razorpayKeyId}:${config.razorpayKeySecret}`).toString('base64')
   const res = await fetch(`${config.razorpayApiUrl}${path}`, {
-    method: 'POST',
+    method,
     headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    ...(body && { body: JSON.stringify(body) }),
     signal: AbortSignal.timeout(10_000),
   })
   const data = await res.json().catch(() => ({}))
@@ -19,9 +19,14 @@ async function post(path, body) {
 }
 
 export const createOrder = ({ amountInr, receipt, notes }) =>
-  post('/orders', { amount: amountInr * 100, currency: 'INR', receipt, notes })
+  call('POST', '/orders', { amount: amountInr * 100, currency: 'INR', receipt, notes, payment_capture: 1 })
 
-export const refundPayment = (paymentId) => post(`/payments/${encodeURIComponent(paymentId)}/refund`, { speed: 'normal' })
+export const refundPayment = (paymentId) => call('POST', `/payments/${encodeURIComponent(paymentId)}/refund`, { speed: 'normal' })
+
+export const fetchOrderPayments = (orderId) => call('GET', `/orders/${encodeURIComponent(orderId)}/payments`)
+
+export const capturePayment = (paymentId, amountPaise) =>
+  call('POST', `/payments/${encodeURIComponent(paymentId)}/capture`, { amount: amountPaise, currency: 'INR' })
 
 const safeEqual = (a, b) => {
   const x = Buffer.from(String(a))

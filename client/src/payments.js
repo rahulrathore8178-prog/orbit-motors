@@ -8,13 +8,14 @@ export class PaymentCancelled extends Error {
 
 let scriptPromise
 const loadCheckout = () => {
+  if (window.Razorpay) return Promise.resolve()
   scriptPromise ??= new Promise((resolve, reject) => {
-    if (window.Razorpay) return resolve()
     const script = document.createElement('script')
     script.src = 'https://checkout.razorpay.com/v1/checkout.js'
     script.onload = resolve
     script.onerror = () => {
       scriptPromise = null
+      script.remove()
       reject(new Error('Could not load the payment window. Please check your connection and try again.'))
     }
     document.body.appendChild(script)
@@ -22,11 +23,25 @@ const loadCheckout = () => {
   return scriptPromise
 }
 
-/** Opens Razorpay Checkout for a booking and resolves with the server-verified booking. */
+const isPaid = (booking) => booking?.paymentStatus === 'paid'
+
+/**
+ * Opens Razorpay Checkout for a booking and resolves with the server-verified booking.
+ * If the window is closed, or verification can't reach us, the server is asked whether the money
+ * actually arrived before anything is reported as unpaid.
+ */
 export async function payForBooking(code) {
   const [order] = await Promise.all([api.createPaymentOrder(code), loadCheckout()])
+  if (order.paid) return order.booking // an earlier attempt had already succeeded
 
   return new Promise((resolve, reject) => {
+    let failure = ''
+    let settled = false
+    const check = async (fallback) => {
+      const booking = await api.syncPayment(code).catch(() => null)
+      if (isPaid(booking)) resolve(booking)
+      else reject(fallback)
+    }
     const checkout = new window.Razorpay({
       key: order.keyId,
       order_id: order.orderId,
@@ -36,9 +51,18 @@ export async function payForBooking(code) {
       description: order.description,
       prefill: order.prefill,
       theme: { color: '#facc15' },
-      handler: (response) => api.verifyPayment({ code, ...response }).then(resolve, reject),
-      modal: { ondismiss: () => reject(new PaymentCancelled()) },
+      handler: (response) => {
+        settled = true
+        api.verifyPayment({ code, ...response }).then(resolve, () =>
+          check(new Error('Your payment is being confirmed. This page will update on its own, please do not pay again.')),
+        )
+      },
+      modal: {
+        confirm_close: true,
+        ondismiss: () => !settled && check(failure ? new Error(failure) : new PaymentCancelled()),
+      },
     })
+    checkout.on('payment.failed', (r) => (failure = r?.error?.description || 'Payment failed. Please try again.'))
     checkout.open()
   })
 }

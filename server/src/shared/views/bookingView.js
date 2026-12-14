@@ -1,7 +1,7 @@
 import { PAYMENT_HOLD_MINUTES } from '../../config/index.js'
 import { STATUS_TRANSITIONS } from '../models/Booking.js'
 import { Job } from '../models/Job.js'
-import { ASSIGNABLE_STAGES, CANCELLABLE_STAGES } from '../stages.js'
+import { ASSIGNABLE_STAGES, CANCELLABLE_STAGES, PAYABLE_STAGES } from '../stages.js'
 
 // ONE serializer for a service. Admin, customer (and anything else) get the same structure and the same
 // field names; the audience only decides which private fields are left out. The frontends then choose what to show.
@@ -54,6 +54,8 @@ export function buildBookingView(booking, jobDoc, audience) {
         total: b.total,
         paymentMethod: b.paymentMethod,
         paymentStatus: b.paymentStatus,
+        paidAt: b.paidAt ?? null,
+        cashDisputed: Boolean(b.cashDisputed),
 
         // the work
         servicemanName: b.servicemanName ?? null,
@@ -75,14 +77,16 @@ export function buildBookingView(booking, jobDoc, audience) {
             riderInstructions: snapshot.riderInstructions ?? [],
             nextStatuses: STATUS_TRANSITIONS[b.status].filter((s) => s !== 'cancelled' || CANCELLABLE_STAGES.includes(stage)),
             canAssign: ASSIGNABLE_STAGES.includes(stage) && ['pending', 'confirmed'].includes(b.status),
-            canForceComplete: stage === 'awaiting_approval',
+            canForceComplete: ['awaiting_approval', ...PAYABLE_STAGES].includes(stage),
         }
     }
 
     return {
         ...view,
+        // an online attempt exists, so it is worth asking Razorpay whether it went through
+        paymentStarted: Boolean(b.razorpayOrderId) && b.paymentStatus === 'unpaid',
         payBy:
-            b.paymentMethod === 'online' && b.paymentStatus === 'unpaid' && b.status === 'pending'
+            b.paymentMethod === 'online' && b.paymentStatus === 'unpaid' && b.status === 'pending' && stage === 'booked'
                 ? new Date(new Date(b.createdAt).getTime() + PAYMENT_HOLD_MINUTES * 60_000).toISOString()
                 : null,
     }
