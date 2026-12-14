@@ -43,7 +43,9 @@ export const JOB_STATUS = Object.freeze({
   ASSIGNED: 'assigned',
   IN_PROGRESS: 'inProgress',
   AWAITING_APPROVAL: 'awaitingApproval', // serviceman pressed "job done"
-  APPROVED: 'approved', // customer side
+  AWAITING_PAYMENT: 'awaitingPayment', // customer approved, payment not made yet
+  CONFIRM_CASH: 'confirmCash', // customer chose cash, rider has to confirm it
+  APPROVED: 'approved', // approved AND paid: the only status that counts as earned
   REJECTED: 'rejected', // customer side
   REWORK: 'rework', // customer side: "needs improvement"
   CANCELLED: 'cancelled', // booking was cancelled before work started

@@ -8,13 +8,13 @@ const monogram = (name) => {
 }
 
 const tileCls = (active) =>
-    `flex flex-col items-center gap-2.5 rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 ${active
+    `flex min-w-0 flex-col items-center gap-2 rounded-2xl border px-1 py-2.5 sm:gap-2.5 sm:p-4 text-center transition hover:-translate-y-0.5 ${active
         ? 'border-teal-brand bg-teal-brand/10 shadow-lg shadow-teal-brand/15'
         : 'border-white/10 bg-white/5 hover:border-teal-brand/40 hover:bg-white/10'
     }`
 
 const pillCls = (active) =>
-    `shrink-0 rounded-full border px-4 py-1.5 text-sm font-semibold transition ${active
+    `min-h-10 shrink-0 rounded-full border px-4 py-1.5 text-sm font-semibold transition ${active
         ? 'border-teal-brand bg-teal-brand text-black'
         : 'border-white/10 bg-white/5 hover:border-teal-brand/40 hover:bg-white/10'
     }`
@@ -89,13 +89,13 @@ export default function CarPicker({ value, onChange }) {
                         ))}
                     </div>
                 ) : (
-                    <div className="grid max-h-[22rem] grid-cols-3 gap-3 overflow-y-auto pr-1">
+                    <div className="grid grid-cols-3 gap-2 sm:max-h-[22rem] sm:gap-3 sm:overflow-y-auto sm:pr-1">
                         {brands.map((b) => (
                             <button key={b.id} type="button" onClick={() => pickBrand(b)} className={tileCls(false)}>
                                 <span className="grid h-12 w-12 place-items-center rounded-xl bg-white/10 text-base font-extrabold text-teal-brand">
                                     {monogram(b.name)}
                                 </span>
-                                <span className="text-sm font-bold leading-tight">{b.name}</span>
+                                <span className="w-full break-words text-[0.68rem] font-bold leading-tight min-[380px]:text-xs sm:text-sm">{b.name}</span>
                             </button>
                         ))}
                     </div>
@@ -134,12 +134,12 @@ export default function CarPicker({ value, onChange }) {
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Search your model"
                     maxLength={40}
-                    className="w-full bg-transparent text-[0.95rem] font-medium outline-none placeholder:text-ink/40"
+                    className="w-full min-w-0 bg-transparent text-[0.95rem] font-medium outline-none placeholder:text-ink/40"
                 />
             </label>
 
             {categories.length > 1 && (
-                <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
+                <div className="no-scrollbar mb-4 flex max-w-full gap-2 overflow-x-auto pb-1">
                     <button type="button" onClick={() => setCat('all')} className={pillCls(cat === 'all')}>All</button>
                     {categories.map((c) => (
                         <button key={c.id} type="button" onClick={() => setCat(c.id)} className={pillCls(cat === c.id)}>
@@ -158,11 +158,11 @@ export default function CarPicker({ value, onChange }) {
             ) : groups.length === 0 ? (
                 <p className="text-sm text-ink/60">No models match your search.</p>
             ) : (
-                <div className="max-h-[20rem] space-y-5 overflow-y-auto pr-1">
+                <div className="space-y-5 sm:max-h-[20rem] sm:overflow-y-auto sm:pr-1">
                     {groups.map((g) => (
                         <div key={g.id}>
                             <p className="mb-2 px-1 text-sm font-semibold text-ink/50">{g.label}</p>
-                            <div className="grid gap-2 sm:grid-cols-2">
+                            <div className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
                                 {g.items.map((m) => {
                                     const active = modelId === m.id
                                     return (
@@ -170,12 +170,12 @@ export default function CarPicker({ value, onChange }) {
                                             key={m.id}
                                             type="button"
                                             onClick={() => onChange({ ...value, modelId: m.id, label: m.label })}
-                                            className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-left transition ${active
+                                            className={`flex min-h-12 min-w-0 items-center gap-2 rounded-xl border px-3 py-3 text-left text-sm transition ${active
                                                 ? 'border-teal-brand bg-teal-brand/10'
                                                 : 'border-white/10 bg-white/5 hover:border-teal-brand/40 hover:bg-white/10'
                                                 }`}
                                         >
-                                            <span className="flex-1 font-semibold">{m.name}</span>
+                                            <span className="min-w-0 flex-1 break-words font-semibold">{m.name}</span>
                                             {active && <Icon name="Check" className="h-5 w-5 text-teal-brand" />}
                                         </button>
                                     )

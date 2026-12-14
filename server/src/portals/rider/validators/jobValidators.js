@@ -12,3 +12,5 @@ export const photoBodySchema = z.object({
 });
 
 export const completeJobSchema = z.object({ note: z.string().trim().max(300).optional() });
+
+export const confirmCashSchema = z.object({ received: z.boolean() });

@@ -6,7 +6,8 @@ import { STAGE_FLOW, STAGE_LABEL, formatWhen } from '../stages'
 
 function Tracker({ stage }) {
     if (stage === 'cancelled') return <p className="rounded-xl bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-300">This booking was cancelled.</p>
-    const current = STAGE_FLOW.findIndex(([key]) => key === stage)
+    const shown = stage === 'awaiting_cash' ? 'awaiting_payment' : stage
+    const current = STAGE_FLOW.findIndex(([key]) => key === shown)
     return (
         <ol className="flex items-start">
             {STAGE_FLOW.map(([key, label], i) => (

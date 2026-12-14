@@ -3,7 +3,7 @@ import * as ctrl from '../controllers/jobController.js';
 import { protect } from '../middleware/auth.middleware.js';
 import { uploadPhoto } from '../middleware/upload.middleware.js';
 import { validate } from '../middleware/validate.middleware.js';
-import { completeJobSchema, listJobsQuerySchema, photoBodySchema } from '../validators/jobValidators.js';
+import { completeJobSchema, confirmCashSchema, listJobsQuerySchema, photoBodySchema } from '../validators/jobValidators.js';
 
 const router = Router();
 router.use(protect);
@@ -14,5 +14,7 @@ router.get('/:jobId', ctrl.getJob);
 router.post('/:jobId/photos', uploadPhoto, validate(photoBodySchema), ctrl.uploadPhoto);
 router.post('/:jobId/start', ctrl.startJob);
 router.post('/:jobId/complete', validate(completeJobSchema), ctrl.completeJob);
+
+router.post('/:jobId/confirm-cash', validate(confirmCashSchema), ctrl.confirmCash);
 
 export default router;

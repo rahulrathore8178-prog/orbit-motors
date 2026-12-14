@@ -7,7 +7,7 @@ import { SubTabs, Tile, money } from './AdminUI'
 const BOOKING_TABS = [
     ['pending', 'Pending', 'booked'],
     ['assigned', 'Assigned', 'assigned'],
-    ['ongoing', 'Ongoing', 'ongoing,awaiting_approval'],
+    ['ongoing', 'Ongoing', 'ongoing,awaiting_approval,awaiting_payment,awaiting_cash'],
     ['completed', 'Completed', 'completed'],
     ['cancelled', 'Cancelled', 'cancelled'],
 ]
@@ -40,7 +40,7 @@ export default function AdminHome({ stats, onChange }) {
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
                 <Tile tone={count(stats, 'booked') ? 'alert' : 'plain'} label="Needs a rider" value={count(stats, 'booked')} hint="Pending bookings" />
                 <Tile label="Today" value={stats?.today ?? '–'} hint="Services scheduled" />
-                <Tile label="Ongoing" value={count(stats, 'ongoing,awaiting_approval')} hint="Being serviced now" />
+                <Tile label="Ongoing" value={count(stats, 'ongoing,awaiting_approval,awaiting_payment,awaiting_cash')} hint="Being serviced now" />
                 <Tile label="Completed" value={count(stats, 'completed')} hint="All time" />
                 <Tile tone="gold" label="Revenue" value={t ? money(t.revenue) : '–'} hint={analytics ? `${money(analytics.month.revenue)} this month` : ''} />
                 <Tile label="Profit" value={t ? money(t.profit) : '–'} hint={analytics ? `${money(analytics.month.profit)} this month` : ''} />

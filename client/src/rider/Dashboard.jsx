@@ -46,7 +46,7 @@ export default function Dashboard() {
     return () => clearInterval(timer)
   }, [load])
 
-  const { earnings, counts, split, series, nextJob } = data ?? {}
+  const { earnings, counts, split, series, nextJob, cashToConfirm } = data ?? {}
   const leave = serviceman.displayStatus === 'onleave' ? serviceman.currentLeave : null
 
   return (
@@ -68,6 +68,12 @@ export default function Dashboard() {
         </Notice>
       )}
       <Notice>{error}</Notice>
+
+      {cashToConfirm?.map((j) => (
+        <Link key={j._id} to={`/rider/jobs/${j._id}`} className="block rounded-2xl bg-teal-brand px-4 py-3 text-sm font-bold text-black">
+          Confirm cash for {j.jobCode}{j.cashDue != null ? ` · ${inr(j.cashDue)}` : ''} →
+        </Link>
+      ))}
 
       {!data ? (
         !error && <FullSpinner />

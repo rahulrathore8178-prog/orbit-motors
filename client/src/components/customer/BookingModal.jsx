@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-    Car, MapPin, Sparkles, Calendar, CreditCard, Check, X, Plus, ChevronLeft, ArrowRight,
+    Car, MapPin, Sparkles, Calendar, Check, X, Plus, ChevronLeft, ArrowRight,
     Flame, Wallet, Loader2, LocateFixed, RotateCcw, ShieldCheck, Clock, Tag as TagIcon,
 } from 'lucide-react'
 import { PrimaryButton, GhostButton } from '../ui'
@@ -19,7 +19,7 @@ const arr = (x) => (Array.isArray(x) ? x : x?.brands ?? x?.models ?? [])
 const idOf = (x) => x.id ?? x.key ?? x.value
 const nameOf = (x) => x.name ?? x.label ?? String(idOf(x))
 
-const STEPS = ['Choose your car', 'Where should we come?', 'Choose your wash', 'Pick a day & time', 'Review & pay']
+const STEPS = ['Choose your car', 'Where should we come?', 'Choose your wash', 'Pick a day & time', 'Review & confirm']
 
 // Used until the doorstep fee comes from the database / config.
 const DEFAULT_DOORSTEP_FEE = 49
@@ -39,16 +39,6 @@ const INCLUDED = [
 
 const field =
     'w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 font-medium outline-none transition placeholder:text-ink/40 focus:border-teal-brand/60'
-
-const loadRazorpay = () =>
-    new Promise((resolve, reject) => {
-        if (window.Razorpay) return resolve()
-        const s = document.createElement('script')
-        s.src = 'https://checkout.razorpay.com/v1/checkout.js'
-        s.onload = resolve
-        s.onerror = () => reject(new Error('Could not load the payment window. Check your connection.'))
-        document.body.appendChild(s)
-    })
 
 const Tag = ({ children, hot }) => (
     <span
@@ -284,7 +274,7 @@ function AddAddress({ onDone, onCancel }) {
 /* ───── Main modal / bottom sheet ───── */
 export default function BookingModal({ initial = {}, lastServiceKey, onClose, onBooked }) {
     const { user } = useAuth()
-    const { services, today, windowDays, onlinePayments, doorstepFee } = useCatalog()
+    const { services, today, windowDays, doorstepFee } = useCatalog()
     const cars = user.cars ?? []
     const addresses = user.addresses ?? []
 
@@ -302,7 +292,6 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
     const [serviceId, setServiceId] = useState(initSvc)
     const [date, setDate] = useState(addDays(today, 1)) // bookings start from tomorrow
     const [slotId, setSlotId] = useState('')
-    const [pay, setPay] = useState(onlinePayments ? 'online' : 'on_service')
     const [adding, setAdding] = useState(null)
     const [sl, setSl] = useState({ list: [], loading: false, error: false })
     const [tick, setTick] = useState(0)
@@ -418,69 +407,21 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
         onBooked?.()
     }
 
-    const payOnline = async (b) => {
-        await loadRazorpay()
-        const o = await api.createPaymentOrder(b.code)
-        await new Promise((resolve) => {
-            const rzp = new window.Razorpay({
-                key: o.keyId ?? o.key ?? o.key_id,
-                amount: o.amount,
-                currency: o.currency || 'INR',
-                order_id: o.orderId ?? o.order_id ?? o.id,
-                name: 'Orbit Motors',
-                description: b.serviceName || svc?.name,
-                prefill: { name: user.name, contact: user.phone },
-                theme: { color: '#facc15' },
-                handler: async (r) => {
-                    try {
-                        await api.verifyPayment({ code: b.code, ...r })
-                        finish(b)
-                    } catch (e) {
-                        setError(e.message)
-                    }
-                    resolve()
-                },
-                modal: {
-                    ondismiss: () => {
-                        setError('Payment was not completed. Your slot is held for a few minutes. Tap “Retry payment” to finish.')
-                        resolve()
-                    },
-                },
-            })
-            rzp.on('payment.failed', (r) => setError(r?.error?.description || 'Payment failed. Please try again.'))
-            rzp.open()
-        })
-        setBusy(false)
-    }
-
     const submit = async () => {
         setBusy(true)
         setError('')
         try {
-            let b = booking
-            if (!b) {
-                b = await api.createBooking({
-                    brandId: car.brandId,
-                    modelId: car.modelId,
-                    serviceId,
-                    slotId,
-                    date,
-                    city: addr.city,
-                    address: fullAddress(addr),
-                    customerName: user.name,
-                    phone: user.phone,
-                    paymentMethod: pay,
-                })
-                setBooking(b)
-                // Never charge an amount the customer did not see: show the updated total and ask again.
-                if (pay === 'online' && total != null && b.total != null && b.total !== total) {
-                    setError(`The price is now ${inr(b.total)}. Please check the total and tap “Retry payment” to continue.`)
-                    setBusy(false)
-                    return
-                }
-            }
-            if (pay === 'online') return await payOnline(b)
-            finish(b)
+            finish(await api.createBooking({
+                brandId: car.brandId,
+                modelId: car.modelId,
+                serviceId,
+                slotId,
+                date,
+                city: addr.city,
+                address: fullAddress(addr),
+                customerName: user.name,
+                phone: user.phone,
+            }))
         } catch (e) {
             setError(e.message)
             setBusy(false)
@@ -541,7 +482,7 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
                                     </span>
                                     <h3 className="mt-6 text-2xl font-extrabold">Booking confirmed</h3>
                                     <p className="mt-2 text-ink/60">
-                                        {booking?.paymentMethod === 'online' ? 'Payment received. ' : 'Pay after the wash. '}
+                                        Pay only after you approve the finished wash. 
                                         We will come to you {whenText === 'Tomorrow' ? 'tomorrow' : `on ${dateText}`}{slotLabel ? `, ${slotLabel}` : ''}.
                                     </p>
                                     <p className="mx-auto mt-6 w-fit rounded-xl border border-dashed border-teal-brand/50 px-6 py-3 font-mono text-lg font-bold tracking-widest text-teal-brand">
@@ -549,7 +490,7 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
                                     </p>
                                     {shownTotal != null && (
                                         <p className="mt-3 text-sm text-ink/60">
-                                            {booking?.paymentMethod === 'online' ? 'Paid' : 'To pay'} <b className="text-ink">{inr(shownTotal)}</b>
+                                            To pay later <b className="text-ink">{inr(shownTotal)}</b>
                                         </p>
                                     )}
                                     <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -713,14 +654,10 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
                                         </ul>
                                     </div>
 
-                                    <h3 className="pt-2 text-sm font-bold uppercase tracking-widest text-ink/60">Payment</h3>
-                                    {onlinePayments && (
-                                        <Pick selected={pay === 'online'} onClick={() => !booking && setPay('online')} icon={CreditCard}
-                                            title="Pay online" sub="UPI, cards, netbanking · secured by Razorpay" />
-                                    )}
-                                    <Pick selected={pay === 'on_service'} onClick={() => !booking && setPay('on_service')} icon={Wallet}
-                                        title="Pay after service"
-                                        sub={shownTotal != null ? `Pay ${inr(shownTotal)} in cash or UPI once the wash is done` : 'Cash or UPI once the wash is done'} />
+                                    <p className="flex items-start gap-3 rounded-2xl border border-teal-brand/25 bg-teal-brand/10 p-4 text-sm text-ink/80">
+                                        <Wallet className="h-5 w-5 shrink-0 text-teal-brand" />
+                                        Nothing to pay now. After the wash, check the photos, approve, then pay online or in cash.
+                                    </p>
                                 </>
                             )}
                             <Err msg={error} />
@@ -739,9 +676,7 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
                             )}
                             <PrimaryButton className="min-h-[3.25rem] flex-1" onClick={next} disabled={!canNext || busy}>
                                 {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : step < 4 ? (<>Continue <ArrowRight className="h-5 w-5" /></>)
-                                    : booking ? 'Retry payment'
-                                        : pay === 'online' ? (shownTotal != null ? `Pay ${inr(shownTotal)} & confirm` : 'Pay & confirm')
-                                            : shownTotal != null ? `Confirm booking · ${inr(shownTotal)}` : 'Confirm booking'}
+                                    : shownTotal != null ? `Confirm booking · ${inr(shownTotal)}` : 'Confirm booking'}
                             </PrimaryButton>
                         </div>
                     )}

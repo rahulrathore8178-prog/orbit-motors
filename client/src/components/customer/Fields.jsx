@@ -29,7 +29,7 @@ export function Field({ label, icon, error, hint, children }) {
 export function AuthShell({ title, text, points, children }) {
     return (
         <main>
-            <section className="relative min-h-screen overflow-hidden pb-20 pt-32">
+            <section className="relative min-h-screen overflow-hidden pb-16 pt-24 sm:pb-20 sm:pt-32">
                 <div className="absolute inset-0 -z-10">
                     <div className="absolute inset-0 bg-gradient-to-r from-[#070707] via-[#070707]/90 to-[#070707]/60" />
                     <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[#070707] to-transparent" />
@@ -37,10 +37,10 @@ export function AuthShell({ title, text, points, children }) {
                     <div className="absolute -right-20 top-10 h-72 w-72 rounded-full bg-teal-brand/10 blur-3xl" />
                 </div>
 
-                <div className="mx-auto grid max-w-[1480px] items-start gap-12 px-5 lg:grid-cols-2 lg:px-10">
-                    <div className="animate-fade-up lg:sticky lg:top-32">
-                        <h1 className="max-w-xl text-5xl font-extrabold leading-[1.08] tracking-tight sm:text-6xl">{title}</h1>
-                        <p className="mt-7 max-w-md text-lg leading-relaxed text-ink/70">{text}</p>
+                <div className="mx-auto grid max-w-[1480px] items-start grid-cols-1 gap-7 px-4 sm:gap-12 sm:px-5 lg:grid-cols-2 lg:px-10">
+                    <div className="animate-fade-up min-w-0 lg:sticky lg:top-32">
+                        <h1 className="max-w-xl text-3xl font-extrabold leading-[1.1] tracking-tight sm:text-6xl">{title}</h1>
+                        <p className="mt-3 max-w-md text-base sm:mt-7 sm:text-lg leading-relaxed text-ink/70">{text}</p>
                         <div className="mt-10 hidden space-y-4 sm:block">
                             {points.map((p) => (
                                 <div key={p.title} className="glass flex items-start gap-4 rounded-2xl p-4">
@@ -56,7 +56,7 @@ export function AuthShell({ title, text, points, children }) {
                         </div>
                     </div>
 
-                    <div className="animate-fade-up [animation-delay:0.15s] lg:w-full lg:max-w-[560px] lg:justify-self-end">
+                    <div className="animate-fade-up min-w-0 [animation-delay:0.15s] lg:w-full lg:max-w-[560px] lg:justify-self-end">
                         {children}
                     </div>
                 </div>

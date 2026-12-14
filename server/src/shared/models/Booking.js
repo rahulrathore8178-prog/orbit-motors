@@ -51,6 +51,8 @@ const bookingSchema = new mongoose.Schema(
     razorpayOrderId: { type: String, index: true, sparse: true },
     razorpayPaymentId: String,
     razorpayRefundId: String,
+    paidAt: Date,
+    cashDisputed: { type: Boolean, default: false }, // rider said the cash never arrived
     jobCode: String,
     servicemanName: String,
     jobStatus: String, // legacy mirror, no longer written; read `stage` instead

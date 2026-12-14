@@ -127,9 +127,10 @@ router.post(
     const { booking } = await advanceStage({
       bookingCode: req.params.code,
       to: 'completed',
-      from: ['awaiting_approval'],
+      from: ['awaiting_approval', 'awaiting_payment', 'awaiting_cash'],
       actor: { type: 'admin', name: req.admin.name },
       note: `Force-completed by admin: ${reason}`,
+      set: { paymentStatus: 'paid', paidAt: new Date(), cashDisputed: false },
       jobSet: { customerDecision: { decision: 'approved', note: 'Completed by Orbit support', decidedAt: new Date() } },
     })
     res.json(await viewOne(booking, 'admin'))

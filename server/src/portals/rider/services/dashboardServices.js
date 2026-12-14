@@ -6,6 +6,8 @@ import { istDate } from '../../../shared/utils/shifts.js'
 import { compareQueue, serializeJob } from './jobService.js'
 
 const OPEN = [JOB_STATUS.ASSIGNED, JOB_STATUS.IN_PROGRESS, JOB_STATUS.REWORK]
+// done by the rider but not yet earned: waiting for approval, payment or cash confirmation
+const UNSETTLED = [JOB_STATUS.AWAITING_APPROVAL, JOB_STATUS.AWAITING_PAYMENT, JOB_STATUS.CONFIRM_CASH]
 const total = (list) => list.reduce((sum, j) => sum + j.payout, 0)
 
 const bucket = (key, list) => ({ key, earnings: total(list), jobs: list.length })
@@ -18,7 +20,7 @@ export async function getDashboard(servicemanId) {
     // A job is earned once the customer approves it.
     const earned = jobs
         .filter((j) => j.status === JOB_STATUS.APPROVED)
-        .map((j) => ({ payout: j.payout ?? 0, day: istDate(j.customerDecision?.decidedAt ?? j.completedAt ?? j.updatedAt), type: j.vehicle?.vehicleType }))
+        .map((j) => ({ payout: j.payout ?? 0, day: istDate(j.settledAt ?? j.customerDecision?.decidedAt ?? j.completedAt ?? j.updatedAt), type: j.vehicle?.vehicleType }))
     const since = (day) => earned.filter((j) => j.day >= day)
 
     const daily = Array.from({ length: 14 }, (_, i) => {
@@ -33,7 +35,7 @@ export async function getDashboard(servicemanId) {
     })
 
     const queue = jobs.filter((j) => OPEN.includes(j.status)).sort(compareQueue)
-    const awaiting = jobs.filter((j) => j.status === JOB_STATUS.AWAITING_APPROVAL).map((j) => ({ payout: j.payout ?? 0 }))
+    const awaiting = jobs.filter((j) => UNSETTLED.includes(j.status)).map((j) => ({ payout: j.payout ?? 0 }))
     const onDay = (day) => queue.filter((j) => j.scheduledAt && istDate(j.scheduledAt) === day).length
     const isLarge = (j) => ['suv', 'muv'].includes(String(j.type).toLowerCase())
 
@@ -52,6 +54,7 @@ export async function getDashboard(servicemanId) {
             large: bucket('large', earned.filter(isLarge)),
         },
         series: { daily, monthly },
+        cashToConfirm: jobs.filter((j) => j.status === JOB_STATUS.CONFIRM_CASH).map(serializeJob),
         nextJob: queue[0] ? serializeJob(queue[0]) : null,
     }
 }

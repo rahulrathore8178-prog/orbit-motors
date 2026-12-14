@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { randomBytes } from 'node:crypto'
 import { z } from 'zod'
 import { Service } from '../../../shared/models/Service.js'
-import { Booking, ACTIVE_STATUSES, PAYMENT_METHODS } from '../../../shared/models/Booking.js'
+import { Booking, ACTIVE_STATUSES } from '../../../shared/models/Booking.js'
 import { CITIES, SLOTS, DOORSTEP_FEE, paymentsEnabled } from '../../../config/index.js'
 import { isBookableDate, isSlotInPast } from '../../../shared/utils/time.js'
 import { asyncHandler, HttpError } from '../../../shared/utils/http.js'
@@ -11,7 +11,7 @@ import { viewOne, viewsFor } from '../../../shared/views/bookingView.js'
 import { advanceStage, stagePatch } from '../../../shared/services/stageServices.js'
 import { CANCELLABLE_STAGES } from '../../../shared/stages.js'
 import { Job } from '../../../shared/models/Job.js'
-import { expireUnpaidBookings, refundBooking } from '../../../shared/services/payments.js'
+import { expireUnpaidBookings, reconcilePayment, refundBooking } from '../../../shared/services/payments.js'
 import { assertJobNotStarted, cancelJob } from '../../rider/services/dispatchService.js'
 import { loadUser, requireAuth } from '../../../shared/middleware/auth.js'
 import { resolveCatalogVehicle } from '../../../shared/data/vehicles.js'
@@ -31,7 +31,6 @@ const bookingInput = z.object({
   address: z.string().trim().min(3).max(200),
   customerName: z.string().trim().min(2).max(80),
   phone: z.string().trim().regex(/^\+?\d{10,13}$/, 'Enter a valid phone number'),
-  paymentMethod: z.enum(PAYMENT_METHODS).default('on_service'),
 })
 
 // Unambiguous characters only, so codes are easy to read out over the phone.
@@ -71,20 +70,48 @@ router.patch(
   }),
 )
 
-// The customer's decision on finished work. Approving is the ONLY thing that completes a service.
+// Step 1 of 3: the customer approves the work. The service completes only after payment (step 2 and 3).
 router.post(
   '/:code/approve',
   requireAuth,
   asyncHandler(async (req, res) => {
+    const current = await Booking.findOne({ code: req.params.code, user: req.user._id }, 'paymentStatus').lean()
+    if (!current) throw new HttpError(404, 'Booking not found')
     const { booking } = await advanceStage({
       bookingCode: req.params.code,
-      to: 'completed',
+      to: current.paymentStatus === 'paid' ? 'completed' : 'awaiting_payment', // older prepaid bookings owe nothing
       from: ['awaiting_approval'],
       actor: { type: 'customer', name: req.user.name },
       note: 'Approved by customer',
       where: { user: req.user._id },
       jobSet: { customerDecision: { decision: 'approved', decidedAt: new Date() } },
     })
+    res.json(await viewOne(booking, 'customer'))
+  }),
+)
+
+// Step 2 (cash): the customer says they are paying in cash. The rider now has to confirm it.
+router.post(
+  '/:code/pay-cash',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const owner = { code: req.params.code, user: req.user._id }
+    let booking = await Booking.findOne(owner)
+    if (!booking) throw new HttpError(404, 'Booking not found')
+    // If an online attempt already went through, don't ask for cash on top of it.
+    if (paymentsEnabled) booking = await reconcilePayment(booking)
+    if (booking.paymentStatus === 'unpaid' && booking.stage !== 'awaiting_cash') {
+      ; ({ booking } = await advanceStage({
+        bookingCode: booking.code,
+        to: 'awaiting_cash',
+        from: ['awaiting_payment'],
+        actor: { type: 'customer', name: req.user.name },
+        note: 'Chose to pay in cash',
+        set: { paymentMethod: 'on_service', cashDisputed: false },
+        where: { user: req.user._id, paymentStatus: 'unpaid' },
+        jobSet: { cashDue: booking.total },
+      }))
+    }
     res.json(await viewOne(booking, 'customer'))
   }),
 )
@@ -115,10 +142,6 @@ router.post(
   '/',
   asyncHandler(async (req, res) => {
     const input = bookingInput.parse(req.body)
-    if (input.paymentMethod === 'online' && !paymentsEnabled) {
-      throw new HttpError(400, 'Online payment is not available right now')
-    }
-
     if (!isBookableDate(input.date)) throw new HttpError(400, 'Choose a date within the booking window')
     // Same-day bookings are not allowed: earliest is tomorrow (IST)
     const todayIST = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
@@ -159,7 +182,7 @@ router.post(
         price,
         fee: DOORSTEP_FEE,
         total: price + DOORSTEP_FEE,
-        paymentMethod: input.paymentMethod,
+        paymentMethod: 'on_service', // the real method is chosen after the customer approves the work
         serviceSnapshot: { includes: service.includes ?? [], riderInstructions: service.riderInstructions ?? [] },
         stageHistory: [{ stage: 'booked', by: 'customer', byName: input.customerName }],
       })

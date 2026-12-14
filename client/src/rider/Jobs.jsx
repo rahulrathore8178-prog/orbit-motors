@@ -6,7 +6,7 @@ import { Card, FullSpinner, Notice, dayName } from './riderUi'
 const TABS = [
   ['assigned', 'Assigned', (j) => j.status === 'assigned'],
   ['ongoing', 'Ongoing', (j) => ['inProgress', 'rework'].includes(j.status)],
-  ['review', 'Awaiting approval', (j) => j.status === 'awaitingApproval'],
+  ['review', 'Pending', (j) => ['awaitingApproval', 'awaitingPayment', 'confirmCash'].includes(j.status)],
   ['history', 'Completed', (j) => ['approved', 'rejected', 'cancelled'].includes(j.status)],
 ]
 
@@ -16,10 +16,17 @@ export default function Jobs() {
   const [tab, setTab] = useState('assigned')
 
   useEffect(() => {
-    riderApi
-      .jobs()
-      .then((d) => setJobs(d.jobs))
-      .catch((err) => setError(err.message))
+    const load = () =>
+      riderApi
+        .jobs()
+        .then((d) => {
+          setJobs(d.jobs)
+          setError('')
+        })
+        .catch((err) => setError(err.message))
+    load()
+    const timer = setInterval(() => document.visibilityState === 'visible' && load(), 15_000)
+    return () => clearInterval(timer)
   }, [])
 
   const filter = TABS.find(([key]) => key === tab)[2]
@@ -52,6 +59,12 @@ export default function Jobs() {
           </button>
         ))}
       </div>
+
+      {tab !== 'review' && jobs?.some((j) => j.status === 'confirmCash') && (
+        <button onClick={() => setTab('review')} className="w-full rounded-2xl bg-teal-brand px-4 py-3 text-left text-sm font-bold text-black">
+          A cash payment is waiting for your confirmation →
+        </button>
+      )}
 
       <Notice>{error}</Notice>
       {jobs === null && !error ? (

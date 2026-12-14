@@ -16,7 +16,8 @@ import { cancelLeave } from '../rider/services/leaveService.js'
 
 const router = Router()
 const OPEN = [JOB_STATUS.ASSIGNED, JOB_STATUS.IN_PROGRESS, JOB_STATUS.REWORK]
-const WORKING = [JOB_STATUS.IN_PROGRESS, JOB_STATUS.REWORK, JOB_STATUS.AWAITING_APPROVAL]
+const UNSETTLED = [JOB_STATUS.AWAITING_APPROVAL, JOB_STATUS.AWAITING_PAYMENT, JOB_STATUS.CONFIRM_CASH]
+const WORKING = [JOB_STATUS.IN_PROGRESS, JOB_STATUS.REWORK, ...UNSETTLED]
 
 const riderCard = (r) => ({
     id: String(r._id),
@@ -36,7 +37,7 @@ router.get(
     asyncHandler(async (_req, res) => {
         const [riders, jobs] = await Promise.all([
             Serviceman.find().sort({ name: 1 }),
-            Job.find({ status: { $ne: JOB_STATUS.CANCELLED } }, 'serviceman status payout completedAt customerDecision updatedAt').lean(),
+            Job.find({ status: { $ne: JOB_STATUS.CANCELLED } }, 'serviceman status payout completedAt settledAt customerDecision updatedAt').lean(),
         ])
         const today = istDate()
         const month = today.slice(0, 7)
@@ -46,9 +47,9 @@ router.get(
             if (j.status === JOB_STATUS.APPROVED) {
                 s.completed += 1
                 s.lifetime += j.payout ?? 0
-                if (istDate(j.customerDecision?.decidedAt ?? j.completedAt ?? j.updatedAt).startsWith(month)) s.month += j.payout ?? 0
+                if (istDate(j.settledAt ?? j.customerDecision?.decidedAt ?? j.completedAt ?? j.updatedAt).startsWith(month)) s.month += j.payout ?? 0
             } else if (OPEN.includes(j.status)) s.open += 1
-            else if (j.status === JOB_STATUS.AWAITING_APPROVAL) s.awaiting += 1
+            else if (UNSETTLED.includes(j.status)) s.awaiting += 1
             stats.set(String(j.serviceman), s)
         }
         const empty = { completed: 0, lifetime: 0, month: 0, open: 0, awaiting: 0 }

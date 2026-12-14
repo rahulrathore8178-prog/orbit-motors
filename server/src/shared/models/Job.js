@@ -51,6 +51,8 @@ const jobSchema = new Schema(
 
     startedAt: Date,
     completedAt: Date, // when serviceman pressed "job done"
+    settledAt: Date, // approved and paid
+    cashDue: Number, // what the rider has to collect when the customer chose cash
     servicemanNote: { type: String, trim: true, maxlength: 300 },
 
     // Written by the customer portal later.

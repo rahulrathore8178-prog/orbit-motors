@@ -101,6 +101,19 @@ export default function JobDetail() {
   }, [jobId])
   useEffect(load, [load])
 
+  // After "job done" the customer drives the next steps, so keep checking for them.
+  const waiting = ['awaitingApproval', 'awaitingPayment', 'confirmCash'].includes(job?.status)
+  useEffect(() => {
+    if (!waiting) return
+    const refresh = () => document.visibilityState === 'visible' && load()
+    const timer = setInterval(refresh, 8000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [waiting, load])
+
   if (!job) return error ? <Notice>{error}</Notice> : <FullSpinner />
 
   const beforeDone = SIDES.every((s) => job.photoChecklist.before[s])
@@ -237,7 +250,25 @@ export default function JobDetail() {
         </PrimaryButton>
       )}
 
-      {(working || job.status === 'awaitingApproval' || job.status === 'approved') && (
+      {job.status === 'confirmCash' && (
+        <Card className="space-y-4 !border-teal-brand/60">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-widest text-teal-brand">Confirm cash payment</p>
+            <p className="mt-2 text-4xl font-extrabold tabular-nums">{job.cashDue != null ? inr(job.cashDue) : 'Cash'}</p>
+            <p className="mt-1 text-sm text-ink/70">{job.customer?.name ?? 'The customer'} chose to pay in cash. Did you receive it? The job is complete and your earning is added only after you confirm.</p>
+          </div>
+          <PrimaryButton className="w-full" disabled={busy}
+            onClick={() => window.confirm(`Confirm that you received ${job.cashDue != null ? inr(job.cashDue) : 'the cash'}?`) && act(() => riderApi.confirmCash(job._id, true))()}>
+            {busy ? 'Saving…' : 'Yes, I received the cash'}
+          </PrimaryButton>
+          <button type="button" disabled={busy} className="min-h-11 w-full rounded-full border border-white/20 text-sm font-semibold disabled:opacity-40"
+            onClick={() => window.confirm('Tell the customer you have not received the money?') && act(() => riderApi.confirmCash(job._id, false))()}>
+            No, I haven’t received it
+          </button>
+        </Card>
+      )}
+
+      {(working || ['awaitingApproval', 'awaitingPayment', 'confirmCash', 'approved'].includes(job.status)) && (
         <PhotoSection title="After photos" phase="after" job={job} editable={working} uploadingKey={uploadingKey} onPick={pickPhoto} />
       )}
 
@@ -253,7 +284,9 @@ export default function JobDetail() {
         </Card>
       )}
 
-      {job.status === 'awaitingApproval' && <Notice kind="success">Job submitted. It completes once the customer approves it.</Notice>}
+      {job.status === 'awaitingApproval' && <Notice kind="success">Job submitted. Waiting for the customer to approve it.</Notice>}
+      {job.status === 'awaitingPayment' && <Notice kind="success">Customer approved. Waiting for payment. If they pay online it completes on its own.</Notice>}
+      {job.status === 'approved' && <Notice kind="success">Payment settled. This job is complete.</Notice>}
       {job.status === 'cancelled' && <Notice>This job was cancelled because the booking was cancelled.</Notice>}
     </div>
   )
