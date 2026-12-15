@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import emblem from '../assets/orbit-emblem.png'
 import {
   Zap, Droplet, Droplets, Armchair, Gem, Car, CalendarClock, House, Sparkles,
   Leaf, ShieldCheck, CreditCard, Clock, MapPin, ChevronDown, ArrowRight, Star,
@@ -36,17 +37,27 @@ export function Img({ src, alt = '', className = '', ...rest }) {
   )
 }
 
+/** The Orbit emblem on its own (wheel inside the orbit rings). */
+export function LogoMark({ className = 'h-10' }) {
+  return (
+    <img
+      src={emblem}
+      alt=""
+      draggable={false}
+      className={`w-auto select-none drop-shadow-[0_0_14px_rgba(250,204,21,0.35)] transition duration-500 ${className}`}
+    />
+  )
+}
+
 export function Logo() {
   return (
-    <Link to="/#home" className="flex items-center gap-2.5 select-none">
-      <span className="relative grid h-11 w-11 place-items-center">
-        <span className="absolute inset-0 rounded-2xl bg-teal-brand/30 blur-lg" />
-        <Droplet className="relative h-9 w-9 fill-teal-brand text-teal-glow" strokeWidth={1.6} />
-      </span>
-      <span className="text-[1.15rem] font-extrabold leading-[0.95] tracking-wide text-ink">
-        ORBIT
-        <br />
-        <span className="text-teal-brand">MOTORS</span>
+    <Link to="/#home" aria-label="Orbit Motors home" className="group flex items-center gap-3 select-none">
+      <LogoMark className="h-9 group-hover:scale-105 group-hover:drop-shadow-[0_0_20px_rgba(250,204,21,0.6)] sm:h-10" />
+      <span className="flex flex-col leading-none max-[390px]:hidden">
+        <span className="bg-gradient-to-b from-white to-zinc-400 bg-clip-text text-[1.05rem] font-extrabold tracking-[0.34em] text-transparent">ORBIT</span>
+        <span className="mt-1.5 flex items-center gap-2 text-[0.58rem] font-bold italic tracking-[0.55em] text-teal-brand">
+          <span className="h-px w-3 bg-teal-brand/60" />MOTORS
+        </span>
       </span>
     </Link>
   )

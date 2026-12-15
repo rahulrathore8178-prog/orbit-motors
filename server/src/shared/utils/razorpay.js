@@ -23,6 +23,8 @@ export const createOrder = ({ amountInr, receipt, notes }) =>
 
 export const refundPayment = (paymentId) => call('POST', `/payments/${encodeURIComponent(paymentId)}/refund`, { speed: 'normal' })
 
+export const fetchPayment = (paymentId) => call('GET', `/payments/${encodeURIComponent(paymentId)}`)
+
 export const fetchOrderPayments = (orderId) => call('GET', `/orders/${encodeURIComponent(orderId)}/payments`)
 
 export const capturePayment = (paymentId, amountPaise) =>

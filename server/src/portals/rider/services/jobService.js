@@ -124,7 +124,7 @@ export const confirmCash = async (serviceman, jobId, { received }) => {
   try {
     const actor = { type: 'rider', name: serviceman.name };
     const updated = await advanceJob(job, received
-      ? { to: 'completed', from: ['awaiting_cash'], actor, note: 'Cash received', set: { paymentStatus: 'paid', paymentMethod: 'on_service', paidAt: new Date() } }
+      ? { to: 'completed', from: ['awaiting_cash'], actor, note: 'Cash received', set: { paymentStatus: 'paid', paymentMethod: 'on_service', paymentMode: 'cash', paymentDetail: 'Cash to rider', paidAt: new Date() }, jobSet: { paymentMode: 'cash', paymentDetail: 'Cash to rider' } }
       : { to: 'awaiting_payment', from: ['awaiting_cash'], actor, note: 'Rider did not receive the cash', set: { cashDisputed: true } });
     return serializeJob(updated);
   } catch (err) {

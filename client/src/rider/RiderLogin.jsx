@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { Droplet } from 'lucide-react'
-import { PrimaryButton } from '../components/ui'
+import { LogoMark, PrimaryButton } from '../components/ui'
 import { useRider } from './RiderAuth'
 import { riderApi } from './riderApi'
 import { isMobile, logError, sixDigits, tenDigits, toPhone, useCountdown } from './otp'
@@ -11,9 +10,7 @@ export function RiderShell({ title, subtitle, children }) {
   return (
     <main className="px-safe mx-auto grid min-h-app max-w-md content-center gap-6 py-[max(2.5rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))]">
       <div className="text-center">
-        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-teal-brand/15">
-          <Droplet className="h-8 w-8 fill-teal-brand text-teal-glow" strokeWidth={1.6} />
-        </span>
+        <LogoMark className="mx-auto h-14" />
         <p className="mt-3 text-xs font-bold uppercase tracking-[0.25em] text-teal-brand">Orbit Motors · Partner</p>
         <h1 className="mt-2 text-2xl font-extrabold">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-ink/60">{subtitle}</p>}
