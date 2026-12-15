@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { ChevronRight, Clock, Lock, MapPin } from 'lucide-react'
 import { inr } from '../components/ui'
 import { StatusPill, dayName, formatDateTime } from './riderUi'
+import { modeLabel } from '../components/paymentMode'
 
 export default function JobCard({ job, serial }) {
   return (
@@ -16,6 +17,9 @@ export default function JobCard({ job, serial }) {
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-sm font-bold tracking-wider text-teal-brand">{job.jobCode}</span>
           <StatusPill status={job.status} />
+          {job.status === 'approved' && job.paymentMode && (
+            <span className="rounded-full bg-emerald-400/15 px-3 py-1 text-xs font-bold uppercase tracking-wide text-emerald-300">{modeLabel(job)}</span>
+          )}
         </div>
         <div className="mt-2 flex items-start justify-between gap-3">
           <div className="min-w-0">

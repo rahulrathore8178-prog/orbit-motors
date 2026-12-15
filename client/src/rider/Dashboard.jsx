@@ -6,7 +6,8 @@ import { useRider } from './RiderAuth'
 import { riderApi } from './riderApi'
 import GrowthChart from './GrowthChart'
 import JobCard from './JobCard'
-import { Avatar, Card, FullSpinner, Notice, formatDate } from './riderUi'
+import { Avatar, Card, Notice, formatDate } from './riderUi'
+import { PageLoader } from '../components/OrbitalLoader'
 
 const REFRESH_MS = 30_000
 
@@ -76,7 +77,7 @@ export default function Dashboard() {
       ))}
 
       {!data ? (
-        !error && <FullSpinner />
+        !error && <PageLoader label="Loading your jobs" size={220} />
       ) : (
         <>
           <GrowthChart series={series} />

@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom'
 import store from './redux/store'
 import { AuthProvider } from './auth'
 import App from './App'
+import { GlobalLoader } from './components/OrbitalLoader'
 import './index.css'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
@@ -13,6 +14,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       <BrowserRouter>
         <AuthProvider>
           <App />
+          <GlobalLoader />
         </AuthProvider>
       </BrowserRouter>
     </Provider>

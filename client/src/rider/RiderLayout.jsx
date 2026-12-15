@@ -2,7 +2,9 @@ import { NavLink, Navigate, Outlet } from 'react-router-dom'
 import { Briefcase, CalendarOff, House, User } from 'lucide-react'
 import { useRider } from './RiderAuth'
 import { useLocationSharing } from './useLocationSharing'
-import { Avatar, FullSpinner } from './riderUi'
+import { Avatar } from './riderUi'
+import { LogoMark } from '../components/ui'
+import { LoaderScreen } from '../components/OrbitalLoader'
 
 const NAV = [
   ['/rider', 'Home', House, true],
@@ -15,7 +17,7 @@ export default function RiderLayout() {
   const { serviceman, ready } = useRider()
   const location = useLocationSharing(Boolean(serviceman?.currentJob))
 
-  if (!ready) return <FullSpinner />
+  if (!ready) return <LoaderScreen label="Loading" />
   if (!serviceman) return <Navigate to="/rider/login" replace />
   if (!serviceman.passwordSet) return <Navigate to="/rider/set-password" replace />
 
@@ -23,7 +25,10 @@ export default function RiderLayout() {
     <div className="min-h-app">
       <header className="sticky top-0 z-20 border-b border-white/10 bg-black/60 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
         <div className="px-safe mx-auto flex max-w-2xl items-center justify-between py-3">
-          <span className="text-sm font-extrabold tracking-wide">ORBIT <span className="text-teal-brand">RIDER</span></span>
+          <span className="flex items-center gap-2.5">
+            <LogoMark className="h-7" />
+            <span className="text-sm font-extrabold tracking-wide">ORBIT <span className="text-teal-brand">RIDER</span></span>
+          </span>
           <NavLink to="/rider/profile" className="flex items-center gap-2" aria-label="Your profile">
             <span className="font-mono text-xs text-ink/50">{serviceman.staffId}</span>
             <Avatar src={serviceman.photoUrl} name={serviceman.name} className="h-8 w-8 text-xs" />

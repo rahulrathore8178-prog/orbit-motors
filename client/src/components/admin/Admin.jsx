@@ -8,6 +8,7 @@ import AdminAuthModal from './AdminAuthModal'
 import AdminHome from './AdminHome'
 import AdminPartners from './AdminPartners'
 import AdminServices from './AdminServices'
+import { PageLoader } from '../OrbitalLoader'
 
 // Top bar on desktop, bottom bar on phones. Same three sections either way.
 const SECTIONS = [
@@ -56,7 +57,7 @@ function AdminPanel() {
         )}
       </div>
 
-      {!ready ? null : !admin ? (
+      {!ready ? <PageLoader label="Loading admin" /> : !admin ? (
         <div className="glass-strong mt-8 rounded-3xl p-10 text-center">
           <p className="text-ink/70">Sign in with an admin account to continue.</p>
           <PrimaryButton className="mt-6" onClick={() => setModalOpen(true)}>Sign in</PrimaryButton>

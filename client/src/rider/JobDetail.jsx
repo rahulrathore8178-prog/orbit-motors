@@ -6,6 +6,7 @@ import { PrimaryButton, inr } from '../components/ui'
 import { riderApi } from './riderApi'
 import { currentPosition } from './useLocationSharing'
 import { Card, FullSpinner, Notice, Spinner, StatusPill, dayName, formatDateTime, inputCls } from './riderUi'
+import { paidLine } from '../components/paymentMode'
 
 const SIDES = ['front', 'back', 'left', 'right']
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
@@ -286,7 +287,7 @@ export default function JobDetail() {
 
       {job.status === 'awaitingApproval' && <Notice kind="success">Job submitted. Waiting for the customer to approve it.</Notice>}
       {job.status === 'awaitingPayment' && <Notice kind="success">Customer approved. Waiting for payment. If they pay online it completes on its own.</Notice>}
-      {job.status === 'approved' && <Notice kind="success">Payment settled. This job is complete.</Notice>}
+      {job.status === 'approved' && <Notice kind="success">{job.paymentMode ? `${paidLine(job)}. ` : 'Payment settled. '}This job is complete.</Notice>}
       {job.status === 'cancelled' && <Notice>This job was cancelled because the booking was cancelled.</Notice>}
     </div>
   )

@@ -19,6 +19,7 @@ import BecomePartner from './components/servicepartner/BecomePartner'
 import Login from './components/customer/Login'
 import Register from './components/customer/Register'
 import LiveService from './components/customer/LiveService'
+import { LoaderScreen } from './components/OrbitalLoader'
 
 const blankBooking = (catalog, user) => ({
   carId: catalog.cars.some((c) => c.id === 'creta') ? 'creta' : catalog.cars[0]?.id,
@@ -163,7 +164,7 @@ function CustomerApp() {
       />
     )
   }
-  if (!catalog) return <Message title="Loading…" />
+  if (!catalog) return <LoaderScreen label="Loading" />
   return <Site catalog={catalog} />
 }
 
@@ -176,7 +177,7 @@ export default function App() {
   if (isRiderPath) return <RiderApp />
 
   // Wait for api.me() so we don't flash the landing page for a logged-in user
-  if (!ready) return <Message title="Loading…" />
+  if (!ready) return <LoaderScreen label="Loading" />
 
   return <CustomerApp />
 }

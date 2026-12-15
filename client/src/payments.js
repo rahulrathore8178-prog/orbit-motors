@@ -51,6 +51,18 @@ export async function payForBooking(code) {
       description: order.description,
       prefill: order.prefill,
       theme: { color: '#facc15' },
+      // UPI first (Razorpay shows a scannable QR on desktop and opens the UPI app on phones), then everything else.
+      config: {
+        display: {
+          blocks: {
+            upi: { name: 'Pay with UPI', instruments: [{ method: 'upi' }] },
+            other: { name: 'Cards, net banking & wallets', instruments: [{ method: 'card' }, { method: 'netbanking' }, { method: 'wallet' }] },
+          },
+          sequence: ['block.upi', 'block.other'],
+          preferences: { show_default_blocks: true },
+        },
+      },
+      retry: { enabled: true, max_count: 3 },
       handler: (response) => {
         settled = true
         api.verifyPayment({ code, ...response }).then(resolve, () =>

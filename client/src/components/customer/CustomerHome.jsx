@@ -9,6 +9,7 @@ import { useAuth } from '../../auth'
 import { useDispatch, useSelector } from 'react-redux'
 import { fetchBookings, selectBookings, selectBookingsError } from '../../redux/slices/bookingsSlice'
 import BookingModal from './BookingModal'
+import { useGlobalLoading } from '../OrbitalLoader'
 import { AddAddressSheet, AddCarSheet } from './QuickAdd'
 import ServiceStatusCard, { openBookings } from './ServiceStatusCard'
 
@@ -760,6 +761,7 @@ export default function CustomerHome({ update }) {
     const { user, renameCar } = useAuth()
     const dispatch = useDispatch()
     const bookings = useSelector(selectBookings) // null = still loading
+    useGlobalLoading(bookings === null, 'Getting your garage ready') // Orbit wheel loader until the first load finishes
     const bookingsError = useSelector(selectBookingsError)
     const [sheet, setSheet] = useState(null) // null = closed, object = prefill
     const [adding, setAdding] = useState(null) // 'car' | 'address'

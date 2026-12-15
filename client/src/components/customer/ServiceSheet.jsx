@@ -5,6 +5,7 @@ import { api, mediaUrl } from '../../api'
 import { useCatalog } from '../../catalog'
 import { dayLabel } from '../../dates'
 import { PaymentCancelled, payForBooking } from '../../payments'
+import { paidLine } from '../../components/paymentMode'
 import { upsertBooking } from '../../redux/slices/bookingsSlice'
 import { rise, useGsap } from '../../utils/motion'
 import Sheet from '../Sheet'
@@ -252,6 +253,11 @@ export default function ServiceSheet({ booking: b, onClose }) {
                             </span>
                             <h3 className="mt-5 text-2xl font-extrabold">{b.paymentMethod === 'online' ? 'Payment received' : 'Cash confirmed'}</h3>
                             <p className="mt-1 text-sm text-ink/65">Your service is complete. Enjoy the shine!</p>
+                            {b.paymentStatus === 'paid' && (
+                                <p data-rise className="mx-auto mt-3 w-fit rounded-full border border-emerald-400/30 bg-emerald-400/10 px-4 py-1.5 text-sm font-semibold text-emerald-300">
+                                    {paidLine(b)} · {inr(b.total)}
+                                </p>
+                            )}
                         </div>
                         <Summary b={b} today={today} />
                         <BeforeAfter photos={b.photos} />

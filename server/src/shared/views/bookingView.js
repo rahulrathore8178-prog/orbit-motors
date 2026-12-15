@@ -55,6 +55,8 @@ export function buildBookingView(booking, jobDoc, audience) {
         paymentMethod: b.paymentMethod,
         paymentStatus: b.paymentStatus,
         paidAt: b.paidAt ?? null,
+        paymentMode: b.paymentMode ?? (b.paymentStatus === 'paid' ? (b.paymentMethod === 'online' ? 'online' : 'cash') : null),
+        paymentDetail: b.paymentDetail ?? null,
         cashDisputed: Boolean(b.cashDisputed),
 
         // the work
@@ -74,6 +76,8 @@ export function buildBookingView(booking, jobDoc, audience) {
             ...view,
             phone: b.phone,
             jobCode: b.jobCode ?? null,
+            razorpayOrderId: b.razorpayOrderId ?? null,
+            razorpayPaymentId: b.razorpayPaymentId ?? null,
             riderInstructions: snapshot.riderInstructions ?? [],
             nextStatuses: STATUS_TRANSITIONS[b.status].filter((s) => s !== 'cancelled' || CANCELLABLE_STAGES.includes(stage)),
             canAssign: ASSIGNABLE_STAGES.includes(stage) && ['pending', 'confirmed'].includes(b.status),

@@ -8,8 +8,9 @@ import RiderPicker from './RiderPicker'
 import { STAGE_LABEL, STAGE_STYLE } from '../../stages'
 
 const ACTION_LABEL = { confirmed: 'Confirm', cancelled: 'Cancel' }
+import { paidLine } from '../paymentMode'
 const PAYMENT_LABEL = { paid: 'Paid', refunded: 'Refunded', refund_pending: 'Refund failed' }
-const paymentText = (b) => PAYMENT_LABEL[b.paymentStatus] ?? (b.stage === 'awaiting_cash' ? 'Cash: rider to confirm' : b.cashDisputed ? 'Cash not received' : b.stage === 'awaiting_payment' ? 'Payment pending' : 'Pay after service')
+const paymentText = (b) => (b.paymentStatus === 'paid' ? paidLine(b) : PAYMENT_LABEL[b.paymentStatus]) ?? (b.stage === 'awaiting_cash' ? 'Cash: rider to confirm' : b.cashDisputed ? 'Cash not received' : b.stage === 'awaiting_payment' ? 'Payment pending' : 'Pay after service')
 const selectCls = 'min-w-0 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm outline-none focus:border-teal-brand/60'
 const ROW_COLS = 'xl:grid-cols-[9rem_1fr_1fr_1.4fr_8rem_11rem_auto] xl:gap-x-4'
 const ACTION_BASE = 'min-h-10 rounded-full px-4 py-2 text-xs font-semibold transition disabled:opacity-50 xl:min-h-0 xl:px-3.5 xl:py-1.5'
@@ -137,6 +138,7 @@ export default function AdminBookings({ onChange, stage, date = '' }) {
               <Cell label="Total">
                 <p className="font-bold text-teal-brand">{inr(b.total)}</p>
                 <p className={b.paymentStatus === 'refund_pending' ? 'font-semibold text-red-300' : 'text-ink/70'}>{paymentText(b)}</p>
+                {b.razorpayPaymentId && <p className="break-all font-mono text-[0.7rem] text-ink/40">{b.razorpayPaymentId}</p>}
               </Cell>
               <Cell label="Rider">
                 {b.servicemanName && <p className="font-semibold">{b.servicemanName}</p>}

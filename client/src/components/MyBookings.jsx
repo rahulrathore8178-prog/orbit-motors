@@ -8,6 +8,7 @@ import { dayLabel } from '../dates'
 import { useDispatch, useSelector } from 'react-redux'
 import { openService, selectBookings, selectBookingsError, upsertBooking } from '../redux/slices/bookingsSlice'
 import { STAGE_LABEL, STAGE_STYLE } from '../stages'
+import { paidLine } from './paymentMode'
 
 const PAYMENT_LABEL = {
   paid: 'Paid',
@@ -16,6 +17,7 @@ const PAYMENT_LABEL = {
 }
 
 function paymentLabel(b) {
+  if (b.paymentStatus === 'paid') return paidLine(b)
   if (PAYMENT_LABEL[b.paymentStatus]) return PAYMENT_LABEL[b.paymentStatus]
   if (b.stage === 'awaiting_cash') return 'Cash, waiting for rider'
   if (b.stage === 'awaiting_payment') return 'Payment due'

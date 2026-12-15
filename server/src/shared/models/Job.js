@@ -52,6 +52,8 @@ const jobSchema = new Schema(
     startedAt: Date,
     completedAt: Date, // when serviceman pressed "job done"
     settledAt: Date, // approved and paid
+    paymentMode: String, // copied from the booking when it is paid, so the rider's history shows how it was paid
+    paymentDetail: String,
     cashDue: Number, // what the rider has to collect when the customer chose cash
     servicemanNote: { type: String, trim: true, maxlength: 300 },
 
