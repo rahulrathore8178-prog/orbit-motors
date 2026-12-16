@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CalendarCheck, CalendarClock, CheckCircle2, Clock, Hourglass, IndianRupee, TrendingUp, Wallet } from 'lucide-react'
+import { CalendarCheck, CalendarClock, CheckCircle2, ChevronRight, Clock, Hourglass, IndianRupee, TrendingUp, Wallet } from 'lucide-react'
 import { inr } from '../components/ui'
 import { useRider } from './RiderAuth'
 import { riderApi } from './riderApi'
@@ -11,16 +11,21 @@ import { PageLoader } from '../components/OrbitalLoader'
 
 const REFRESH_MS = 30_000
 
-function Tile({ icon: Icon, label, value, hint, highlight }) {
+function Tile({ icon: Icon, label, value, hint, highlight, to }) {
+  const Root = to ? Link : 'div'
   return (
-    <div className={`min-w-0 rounded-3xl p-4 ${highlight ? 'bg-gradient-to-br from-[#ffe066] to-teal-brand text-black shadow-[0_18px_40px_-18px_rgba(250,204,21,0.8)]' : 'glass-strong'}`}>
+    <Root
+      {...(to && { to })}
+      className={`block min-w-0 rounded-3xl p-4 ${highlight ? 'bg-gradient-to-br from-[#ffe066] to-teal-brand text-black shadow-[0_18px_40px_-18px_rgba(250,204,21,0.8)]' : 'glass-strong'} ${to ? 'transition hover:border-teal-brand/40 active:scale-[0.97]' : ''}`}
+    >
       <p className={`flex items-center gap-2 text-xs font-semibold uppercase tracking-wide ${highlight ? 'text-black/70' : 'text-ink/50'}`}>
         <Icon className={`h-4 w-4 shrink-0 ${highlight ? '' : 'text-teal-brand'}`} />
         {label}
+        {to && <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-ink/40" />}
       </p>
       <p className="mt-2 truncate text-2xl font-extrabold tabular-nums">{value}</p>
       {hint && <p className={`mt-0.5 text-xs ${highlight ? 'text-black/60' : 'text-ink/45'}`}>{hint}</p>}
-    </div>
+    </Root>
   )
 }
 
@@ -88,7 +93,7 @@ export default function Dashboard() {
               <Tile highlight icon={IndianRupee} label="Today" value={inr(earnings.today)} hint="Approved jobs" />
               <Tile icon={TrendingUp} label="Last 7 days" value={inr(earnings.week)} />
               <Tile icon={CalendarCheck} label="This month" value={inr(earnings.month)} />
-              <Tile icon={Wallet} label="All time" value={inr(earnings.lifetime)} />
+              <Tile to="/rider/wallet" icon={Wallet} label="All time" value={inr(earnings.lifetime)} hint="Open wallet" />
             </div>
           </section>
 

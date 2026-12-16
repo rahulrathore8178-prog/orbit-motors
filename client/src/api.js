@@ -143,5 +143,9 @@ export const api = {
     services: () => request('/admin/services'),
 
     updateService: (key, patch) => request(`/admin/services/${encodeURIComponent(key)}`, json('PATCH', patch)),
+
+    withdrawals: () => request('/admin/withdrawals'),
+
+    decideWithdrawal: (id, body) => request(`/admin/withdrawals/${encodeURIComponent(id)}`, json('PATCH', body)),
   },
 }

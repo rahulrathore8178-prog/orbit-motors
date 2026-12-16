@@ -36,7 +36,7 @@ function AdminPanel() {
     if (ready) setModalOpen(!admin)
   }, [ready, admin])
 
-  const badge = (key) => (key === 'partners' ? stats?.shiftRequests ?? 0 : key === 'home' ? stats?.stages?.booked ?? 0 : 0)
+  const badge = (key) => (key === 'partners' ? (stats?.shiftRequests ?? 0) + (stats?.withdrawals ?? 0) : key === 'home' ? stats?.stages?.booked ?? 0 : 0)
 
   return (
     <section className="mx-auto min-h-[70vh] max-w-[1280px] px-5 pb-28 pt-28 md:pb-10 md:pt-32 lg:px-10">
