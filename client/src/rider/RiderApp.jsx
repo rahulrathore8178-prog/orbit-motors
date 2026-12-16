@@ -9,6 +9,7 @@ import Jobs from './Jobs'
 import JobDetail from './JobDetail'
 import Leaves from './Leaves'
 import Profile from './Profile'
+import Wallet from './Wallet'
 
 // Mounted at /rider/* and deliberately independent of the customer site (no catalog, navbar or footer).
 export default function RiderApp() {
@@ -23,6 +24,7 @@ export default function RiderApp() {
           <Route path="jobs" element={<Jobs />} />
           <Route path="jobs/:jobId" element={<JobDetail />} />
           <Route path="leaves" element={<Leaves />} />
+          <Route path="wallet" element={<Wallet />} />
           <Route path="profile" element={<Profile />} />
         </Route>
         <Route path="*" element={<Navigate to="/rider" replace />} />

@@ -160,4 +160,9 @@ export const riderApi = {
   confirmCash: (id, received) => post(`/jobs/${encodeURIComponent(id)}/confirm-cash`, { received }),
 
   completeJob: (id, note) => post(`/jobs/${encodeURIComponent(id)}/complete`, note ? { note } : {}),
+
+    // ----- Wallet -----
+  wallet: () => request('/wallet').then((d) => d.wallet),
+
+  requestWithdrawal: (amount) => post('/wallet/withdrawals', { amount }).then((d) => d.wallet),
 }

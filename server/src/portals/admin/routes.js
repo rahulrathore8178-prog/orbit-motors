@@ -21,6 +21,8 @@ import partnerRoutes from './partners.js'
 import { getAnalytics } from './analytics.js'
 import adminAuthRoutes from './routes/adminAuthRoutes.js'
 import { requireAdmin, requireSameOrigin } from './auth/session.js'
+import { Withdrawal } from '../../shared/models/Withdrawal.js'
+import withdrawalRoutes from './withdrawals.js'
 
 const router = Router()
 
@@ -49,18 +51,19 @@ router.get(
   asyncHandler(async (_req, res) => {
     const today = nowInZone().date
     const tomorrow = addDays(today, 1)
-    const [byStatus, revenue, todayCount, upcoming, unassigned, shiftRequests, byStage] = await Promise.all([
+    const [byStatus, revenue, todayCount, upcoming, unassigned, shiftRequests, withdrawals, byStage] = await Promise.all([
       Booking.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
       Booking.aggregate([{ $match: { status: 'completed' } }, { $group: { _id: null, total: { $sum: '$total' } } }]),
       Booking.countDocuments({ date: today, status: { $in: ACTIVE_STATUSES } }),
       Booking.countDocuments({ date: { $gte: today }, status: { $in: ['pending', 'confirmed'] } }),
       Booking.countDocuments({ date: tomorrow, stage: 'booked', status: { $ne: 'cancelled' } }),
       ShiftRequest.countDocuments({ status: 'pending' }),
+      Withdrawal.countDocuments({ status: 'pending' }),
       Booking.aggregate([{ $group: { _id: '$stage', count: { $sum: 1 } } }]),
     ])
     const counts = Object.fromEntries(BOOKING_STATUSES.map((s) => [s, 0]))
     byStatus.forEach((r) => (counts[r._id] = r.count))
-    res.json({ counts, revenue: revenue[0]?.total ?? 0, today: todayCount, upcoming, stages: Object.fromEntries(byStage.map((r) => [r._id, r.count])), unassignedTomorrow: unassigned, tomorrow, shiftRequests })
+    res.json({ counts, revenue: revenue[0]?.total ?? 0, today: todayCount, upcoming, stages: Object.fromEntries(byStage.map((r) => [r._id, r.count])), unassignedTomorrow: unassigned, tomorrow, shiftRequests, withdrawals })
   }),
 )
 
@@ -70,6 +73,7 @@ router.get(
 )
 
 router.use(partnerRoutes)
+router.use(withdrawalRoutes)
 
 router.get(
   '/bookings',

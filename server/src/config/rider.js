@@ -59,3 +59,14 @@ export const AUTH = Object.freeze({
   otpFreshnessSeconds: 300, // Firebase OTP must have been verified in the last 5 min
   bcryptRounds: 10,
 });
+
+export const WITHDRAWAL_STATUS = Object.freeze({
+  PENDING: 'pending',
+  APPROVED: 'approved',
+  REJECTED: 'rejected',
+});
+
+// Extend this object, not the code.
+export const WITHDRAWAL_POLICY = Object.freeze({
+  minAmount: 100,
+});
