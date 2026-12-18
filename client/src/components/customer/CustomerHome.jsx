@@ -4,13 +4,15 @@ import { Icon, Img, PrimaryButton, GhostButton } from '../ui'
 import { IMAGES } from '../../data'
 import { useCatalog } from '../../catalog'
 import { dayLabel } from '../../dates'
-import { categories, services, offers, tips, referral, faqs, supportChannels } from '../../utils/customerDummy'
+import { categories, services, offers, tips, faqs, supportChannels } from '../../utils/customerDummy'
 import { useAuth } from '../../auth'
 import { useDispatch, useSelector } from 'react-redux'
 import { fetchBookings, selectBookings, selectBookingsError } from '../../redux/slices/bookingsSlice'
 import BookingModal from './BookingModal'
 import { useGlobalLoading } from '../OrbitalLoader'
 import { AddAddressSheet, AddCarSheet } from './QuickAdd'
+import PromoShare from './PromoShare'
+import { api } from '../../api'
 import ServiceStatusCard, { openBookings } from './ServiceStatusCard'
 
 const inr = (n) => '₹' + Math.round(n).toLocaleString('en-IN')
@@ -662,37 +664,28 @@ function HistoryAndTips({ history, loading, onBook }) {
 
 /* ───────────── Referral banner ───────────── */
 function Referral() {
-    const [copied, setCopied] = useState(false)
-    const copy = async () => {
-        await copyText(referral.code)
-        setCopied(true)
-        setTimeout(() => setCopied(false), 1800)
-    }
+    const [wallet, setWallet] = useState(null)
+    useEffect(() => {
+        api.getWallet().then(setWallet, () => { })
+    }, [])
+    if (!wallet) return null
 
     return (
         <section className="pt-16 sm:pt-24">
             <Reveal>
-                <div className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-teal-glow via-teal-brand to-teal-deep p-6 text-black sm:rounded-[2rem] sm:p-12">
-                    <div className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full bg-white/30 blur-2xl sm:h-64 sm:w-64 sm:blur-3xl" />
-                    <Icon name="Gift" className="pointer-events-none absolute -bottom-8 right-4 h-40 w-40 rotate-12 text-black/10 sm:right-8 sm:h-52 sm:w-52" />
-                    <div className="relative max-w-xl">
-                        <span className="text-xs font-extrabold uppercase tracking-widest text-black/60">Refer & earn</span>
-                        <h2 className="mt-2 text-2xl font-extrabold leading-tight tracking-tight sm:text-4xl">Get {referral.reward} for every friend</h2>
-                        <p className="mt-3 font-medium text-black/70">{referral.text}</p>
-                        <button
-                            onClick={copy}
-                            className="mt-6 inline-flex min-h-12 w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-full bg-black px-6 py-3 font-mono text-sm font-bold tracking-widest text-teal-brand transition active:scale-[0.98] sm:mt-7 sm:w-auto sm:justify-start sm:hover:scale-[1.03]"
-                        >
-                            {referral.code}
-                            <span className="font-sans text-xs font-semibold text-white/70">{copied ? 'Copied ✓' : 'Tap to copy'}</span>
-                        </button>
+                <div className="glass-strong rounded-3xl p-6 sm:rounded-[2rem] sm:p-10">
+                    <span className="text-xs font-extrabold uppercase tracking-widest text-teal-brand">Refer & earn</span>
+                    <h2 className="mt-2 text-2xl font-extrabold leading-tight tracking-tight sm:text-4xl">Get {inr(wallet.reward)} for every friend</h2>
+                    <p className="mt-3 max-w-xl font-medium text-ink/65">Share your code. When a new customer pays for their first wash with it, {inr(wallet.reward)} lands in your Orbit wallet.</p>
+                    <div className="mt-6 max-w-md">
+                        <PromoShare code={wallet.promoCode} />
+                        <Link to="/wallet" className="mt-4 inline-block text-sm font-bold text-teal-brand">Wallet balance {inr(wallet.balance)} · See history →</Link>
                     </div>
                 </div>
             </Reveal>
         </section>
     )
 }
-
 /* ───────────── Help ───────────── */
 function Help() {
     const [openId, setOpenId] = useState(faqs[0].id)

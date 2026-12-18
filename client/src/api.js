@@ -83,12 +83,18 @@ export const api = {
 
   requestRework: (code, note) => request(`/bookings/${encodeURIComponent(code)}/rework`, json('POST', { note })),
 
-  payCash: (code) => request(`/bookings/${encodeURIComponent(code)}/pay-cash`, { method: 'POST' }),
+  payCash: (code, useWallet = false) => request(`/bookings/${encodeURIComponent(code)}/pay-cash`, json('POST', { useWallet })),
+
+  getWallet: () => request('/wallet'),
+  
+  applyPromo: (code, promoCode) => request('/wallet/promo', json('POST', { code, promoCode })),
+
+  removePromo: (code) => request(`/wallet/promo/${encodeURIComponent(code)}`, { method: 'DELETE' }),
 
   // ----- Payments -----
   syncPayment: (code) => request('/payments/sync', json('POST', { code })),
 
-  createPaymentOrder: (code) => request('/payments/order', json('POST', { code })),
+createPaymentOrder: (code, useWallet = false) => request('/payments/order', json('POST', { code, useWallet })),
 
   verifyPayment: (body) => request('/payments/verify', json('POST', body)),
 

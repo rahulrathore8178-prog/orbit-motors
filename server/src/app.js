@@ -12,6 +12,7 @@ import authRoutes from './portals/customer/routes/auth.js'
 import googleAuthRoutes from './portals/customer/routes/googleAuth.js'
 import bookingRoutes from './portals/customer/routes/bookings.js'
 import paymentRoutes, { webhookHandler } from './portals/customer/routes/payments.js'
+import walletRoutes from './portals/customer/routes/wallet.js'
 // admin panel
 import adminRoutes from './portals/admin/routes.js'
 // rider (serviceman) app
@@ -57,6 +58,7 @@ export function createApp() {
   app.use('/api/bookings', bookingRoutes)
   app.use('/api/payments', limiter(60_000, 30))
   app.use('/api/payments', paymentRoutes)
+  app.use('/api/wallet', limiter(60_000, 60), walletRoutes)
 
   // admin panel
   app.use('/api/admin', limiter(60_000, 120))

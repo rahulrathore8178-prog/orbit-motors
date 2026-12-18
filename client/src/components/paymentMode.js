@@ -11,6 +11,7 @@ export const MODE_LABEL = {
     paylater: 'Pay later',
     cash: 'Cash',
     online: 'Online',
+    orbit_wallet: 'Orbit wallet',
 }
 
 export const modeLabel = (x) => MODE_LABEL[x?.paymentMode] ?? ''
@@ -19,6 +20,8 @@ export const modeLabel = (x) => MODE_LABEL[x?.paymentMode] ?? ''
 export function paidLine(x, { detail = true } = {}) {
     const mode = modeLabel(x)
     if (!mode) return 'Paid'
+    if (x.paymentMode === 'orbit_wallet') return `Paid via ${mode}`
     const extra = detail && x.paymentDetail && x.paymentMode !== 'cash' ? ` · ${x.paymentDetail}` : ''
-    return `Paid via ${mode}${extra}`
+    const wallet = x.walletAmount ? ` + ₹${x.walletAmount} Orbit wallet` : ''
+    return `Paid via ${mode}${extra}${wallet}`
 }

@@ -42,11 +42,18 @@ const userSchema = new mongoose.Schema(
     // Bumped by "sign out everywhere"; every session token carries the value it was issued with.
     tokenVersion: { type: Number, default: 0 },
     lastService: { type: String, default: '' },
+    // The customer's personal referral code. Filled in by services/wallet.js the first time it is needed.
+    promoCode: { type: String, uppercase: true, trim: true },
     cars: { type: [carSchema], validate: upTo10 },
     addresses: { type: [addressSchema], validate: upTo10 },
   },
   { timestamps: true },
 )
+
+userSchema.index(
+  { promoCode: 1 },
+  { unique: true, partialFilterExpression: { promoCode: { $type: 'string' } } },
+) 
 
 // One account per Google account / email. Legacy phone-only accounts have neither, so they are ignored here.
 userSchema.index(

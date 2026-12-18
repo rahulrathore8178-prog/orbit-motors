@@ -19,6 +19,7 @@ import BecomePartner from './components/servicepartner/BecomePartner'
 import Login from './components/customer/Login'
 import Register from './components/customer/Register'
 import LiveService from './components/customer/LiveService'
+import WalletPage from './components/customer/WalletPage'
 import { LoaderScreen } from './components/OrbitalLoader'
 
 const blankBooking = (catalog, user) => ({
@@ -134,6 +135,16 @@ function Site({ catalog }) {
               </ProtectedRoute>
             }
           />
+
+          <Route
+            path="/wallet"
+            element={
+              <ProtectedRoute roles={['customer']}>
+                <WalletPage />
+              </ProtectedRoute>
+            }
+          />
+
 
           {/* Admin only */}
           <Route path="/admin" element={<Admin />} />

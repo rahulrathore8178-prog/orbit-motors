@@ -198,6 +198,15 @@ export default function Navbar({ city, setCity }) {
                       <Icon name="House" className="h-4 w-4" /> My home
                     </Link>
                   )}
+                  {user.role === 'customer' && (
+                    <Link
+                      to="/wallet"
+                      onClick={() => setUserOpen(false)}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition hover:bg-teal-brand/10"
+                    >
+                      <Icon name="Wallet" className="h-4 w-4" /> Wallet & promo code
+                    </Link>
+                  )}
                   <Link
                     to="/my-bookings"
                     onClick={() => setUserOpen(false)}
@@ -308,6 +317,12 @@ export default function Navbar({ city, setCity }) {
                     My home
                   </Link>
                 )}
+                {user.role === 'customer' && (
+                  <Link to="/wallet" onClick={() => setOpen(false)} className="rounded-xl px-3 py-3 font-medium hover:bg-teal-brand/10">
+                    Wallet & promo code
+                  </Link>
+                )}
+                
                 <Link to="/my-bookings" onClick={() => setOpen(false)} className="rounded-xl px-3 py-3 font-medium hover:bg-teal-brand/10">
                   My bookings
                 </Link>

@@ -9,13 +9,14 @@ import { asyncHandler, HttpError } from '../../../shared/utils/http.js'
 import { publicView } from '../utils/views.js'
 import { viewOne, viewsFor } from '../../../shared/views/bookingView.js'
 import { advanceStage, stagePatch } from '../../../shared/services/stageServices.js'
-import { CANCELLABLE_STAGES } from '../../../shared/stages.js'
+import { CANCELLABLE_STAGES, PAYABLE_STAGES } from '../../../shared/stages.js'
 import { Job } from '../../../shared/models/Job.js'
 import { expireUnpaidBookings, reconcilePayment, refundBooking } from '../../../shared/services/payments.js'
 import { assertJobNotStarted, cancelJob } from '../../rider/services/dispatchService.js'
 import { loadUser, requireAuth } from '../../../shared/middleware/auth.js'
 import { resolveCatalogVehicle } from '../../../shared/data/vehicles.js'
 import { hasCapacity, loadDay } from '../../../shared/services/availability.js'
+import { amountDue, applyWallet, completeWithWallet } from '../../../shared/services/wallet.js'
 import { withLock } from '../../../shared/utils/lock.js'
 
 const router = Router()
@@ -90,29 +91,43 @@ router.post(
   }),
 )
 
-// Step 2 (cash): the customer says they are paying in cash. The rider now has to confirm it.
+// Step 2 (cash and/or wallet): the customer says how they are paying. Any cash left over is confirmed by the rider;
+// if the Orbit wallet covers the whole bill, the service completes right away.
 router.post(
   '/:code/pay-cash',
   requireAuth,
   asyncHandler(async (req, res) => {
+    const { useWallet } = z.object({ useWallet: z.boolean().default(false) }).parse(req.body ?? {})
     const owner = { code: req.params.code, user: req.user._id }
-    let booking = await Booking.findOne(owner)
-    if (!booking) throw new HttpError(404, 'Booking not found')
-    // If an online attempt already went through, don't ask for cash on top of it.
-    if (paymentsEnabled) booking = await reconcilePayment(booking)
-    if (booking.paymentStatus === 'unpaid' && booking.stage !== 'awaiting_cash') {
-      ; ({ booking } = await advanceStage({
+    const actor = { type: 'customer', name: req.user.name }
+
+    const result = await withLock(`pay:${req.params.code}`, async () => {
+      let booking = await Booking.findOne(owner)
+      if (!booking) throw new HttpError(404, 'Booking not found')
+      // If an online attempt already went through, don't ask for cash on top of it.
+      if (paymentsEnabled) booking = await reconcilePayment(booking)
+      if (booking.paymentStatus !== 'unpaid' || !PAYABLE_STAGES.includes(booking.stage)) {
+        if (booking.paymentStatus === 'unpaid') throw new HttpError(409, 'This booking is not waiting for payment')
+        return booking
+      }
+      // The rider may already be looking at a cash amount; don't change it under them.
+      if (booking.stage === 'awaiting_cash') return booking
+
+      booking = await applyWallet(booking, useWallet)
+      if (amountDue(booking) === 0) return completeWithWallet(booking, actor)
+      ;({ booking } = await advanceStage({
         bookingCode: booking.code,
         to: 'awaiting_cash',
         from: ['awaiting_payment'],
-        actor: { type: 'customer', name: req.user.name },
+        actor,
         note: 'Chose to pay in cash',
         set: { paymentMethod: 'on_service', cashDisputed: false },
         where: { user: req.user._id, paymentStatus: 'unpaid' },
-        jobSet: { cashDue: booking.total },
+        jobSet: { cashDue: amountDue(booking) },
       }))
-    }
-    res.json(await viewOne(booking, 'customer'))
+      return booking
+    })
+    res.json(await viewOne(result, 'customer'))
   }),
 )
 
