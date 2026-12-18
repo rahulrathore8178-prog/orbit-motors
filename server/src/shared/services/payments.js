@@ -73,7 +73,14 @@ export async function settlePayment({ orderId, paymentId }) {
   }
 
   const booking = await Booking.findOne({ razorpayOrderId: orderId })
-  if (!booking) return { booking: null, refunded: false }
+
+  if (!booking) {
+    // Paid on an order for an outdated amount (wallet choice changed afterwards): give the money back.
+    const stale = await Booking.findOne({ staleOrderIds: orderId })
+    if (stale) await refundPayment(paymentId).catch((err) => console.error(`Stale order refund failed for ${stale.code} (${paymentId}):`, err.message))
+    return { booking: stale, refunded: Boolean(stale) }
+  }
+  
   // The customer paid twice (cash confirmed while a checkout was still open): give the online money back.
   if (booking.paymentStatus === 'paid' && !booking.razorpayPaymentId) {
     await refundPayment(paymentId).catch((err) => console.error(`Duplicate refund failed for ${booking.code} (${paymentId}):`, err.message))

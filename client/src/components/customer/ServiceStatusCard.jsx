@@ -25,9 +25,9 @@ function content(b, today) {
         case 'awaiting_approval':
             return { icon: BadgeCheck, eyebrow: 'Waiting for your approval', title: 'Your service is done', text: `${rider} has finished your ${b.serviceName}. See the before and after photos, then approve.`, cta: 'Review and approve' }
         case 'awaiting_payment':
-            return { icon: Wallet, eyebrow: b.cashDisputed ? 'Cash not received' : 'One last step', title: 'Payment pending', text: `${b.cashDisputed ? 'The rider could not confirm your cash.' : 'Thanks for approving.'} Pay ${inr(b.total)} online or in cash to close this service.`, cta: `Pay ${inr(b.total)}` }
+            return { icon: Wallet, eyebrow: b.cashDisputed ? 'Cash not received' : 'One last step', title: 'Payment pending', text: `${b.cashDisputed ? 'The rider could not confirm your cash.' : 'Thanks for approving.'} Pay ${inr(b.amountDue ?? b.total)} online or in cash to close this service.`, cta: `Pay ${inr(b.amountDue ?? b.total)}` }
         case 'awaiting_cash':
-            return { icon: Hourglass, eyebrow: 'Almost there', title: 'Confirming your cash payment', text: `${rider} needs to confirm ${inr(b.total)}. This updates on its own.`, cta: 'View status' }
+            return { icon: Hourglass, eyebrow: 'Almost there', title: 'Confirming your cash payment', text: `${rider} needs to confirm ${inr(b.amountDue ?? b.total)}. This updates on its own.`, cta: 'View status' }
         case 'ongoing':
             return { icon: Droplets, eyebrow: 'Happening now', title: b.reworkCount ? 'We’re fixing it up' : 'Your wash is underway', text: `${rider} is working on your ${b.carLabel} right now.`, cta: 'Track service' }
         case 'assigned':

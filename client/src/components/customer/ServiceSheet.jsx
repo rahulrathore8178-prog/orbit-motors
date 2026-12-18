@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useDispatch } from 'react-redux'
 import { Banknote, Check, ChevronRight, CreditCard, Hourglass, LoaderCircle } from 'lucide-react'
 import { api, mediaUrl } from '../../api'
@@ -11,6 +11,7 @@ import { rise, useGsap } from '../../utils/motion'
 import Sheet from '../Sheet'
 import ServiceDetails from '../ServiceDetails'
 import { GhostButton, PrimaryButton, inr } from '../ui'
+import { PromoBox, WalletToggle } from './PayExtras'
 
 const STEPS = ['Approve', 'Pay', 'Confirm']
 const STEP_OF = { awaiting_approval: 0, awaiting_payment: 1, awaiting_cash: 2, completed: 3 }
@@ -120,6 +121,15 @@ export default function ServiceSheet({ booking: b, onClose }) {
     const [rework, setRework] = useState(false)
     const [note, setNote] = useState('')
     const [method, setMethod] = useState(onlinePayments ? 'online' : 'cash')
+    const [wallet, setWallet] = useState(null)
+    const [useWallet, setUseWallet] = useState(true)
+    const paying = b.stage === 'awaiting_payment'
+    useEffect(() => {
+        if (paying) api.getWallet().then(setWallet, () => { }) // without it, paying still works as before
+    }, [paying, b.walletAmount])
+    const available = (wallet?.balance ?? 0) + (b.walletAmount ?? 0)
+    const applied = useWallet ? Math.min(available, b.total) : 0
+    const due = b.total - applied
     const body = useGsap((g, el) => {
         rise(g, el)
         const tick = el.querySelector('[data-pop]')
@@ -169,13 +179,13 @@ export default function ServiceSheet({ booking: b, onClose }) {
     } else if (b.stage === 'awaiting_payment') {
         footer = (
             <PrimaryButton className="w-full" disabled={!!busy}
-                onClick={run('pay', () => (method === 'online' ? payForBooking(b.code) : api.payCash(b.code)))}>
-                {busy ? spin : method === 'online' ? `Pay ${inr(b.total)} securely` : `I’m paying ${inr(b.total)} in cash`}
+                onClick={run('pay', () => (due > 0 && method === 'online' ? payForBooking(b.code, applied > 0) : api.payCash(b.code, applied > 0)))}>
+                {busy ? spin : due === 0 ? `Pay ${inr(applied)} from Orbit wallet` : method === 'online' ? `Pay ${inr(due)} securely` : `I’m paying ${inr(due)} in cash`}
             </PrimaryButton>
         )
     } else if (b.stage === 'awaiting_cash') {
         footer = onlinePayments && (
-            <GhostButton className="w-full" disabled={!!busy} onClick={run('pay', () => payForBooking(b.code))}>
+            <GhostButton className="w-full" disabled={!!busy} onClick={run('pay', () => payForBooking(b.code, b.walletAmount > 0))}>
                 {busy ? spin : 'Pay online instead'}
             </GhostButton>
         )
@@ -216,16 +226,19 @@ export default function ServiceSheet({ booking: b, onClose }) {
                         )}
                         <div data-rise className="text-center">
                             <p className="text-sm text-ink/60">Amount to pay</p>
-                            <p className="text-4xl font-extrabold text-teal-brand">{inr(b.total)}</p>
-                            <p className="mt-1 text-xs text-ink/45">Wash {inr(b.price)} + doorstep fee {inr(b.fee)}</p>
+                            <p className="text-4xl font-extrabold text-teal-brand">{inr(due)}</p>
+                            <p className="mt-1 text-xs text-ink/45">Wash {inr(b.price)} + doorstep fee {inr(b.fee)}{applied > 0 && ` − wallet ${inr(applied)}`}</p>
                         </div>
-                        <div className="space-y-3">
+                        {available > 0 && <WalletToggle available={available} applied={applied} checked={useWallet} disabled={!!busy} onChange={setUseWallet} />}
+
+                        {due > 0 && <div className="space-y-3">
                             <Option icon={CreditCard} title="Pay online" sub={onlinePayments ? 'UPI, cards, netbanking · confirmed instantly' : 'Not available right now'}
                                 selected={method === 'online'} disabled={!onlinePayments || !!busy} onClick={() => setMethod('online')} />
                             <Option icon={Banknote} title="Pay in cash" sub={`Hand it to ${rider}, who then confirms it`}
                                 selected={method === 'cash'} disabled={!!busy} onClick={() => setMethod('cash')} />
-                        </div>
+                        </div>}
                         <Summary b={b} today={today} />
+                        {(b.promoCode || wallet?.firstWash) && <PromoBox booking={b} onUpdate={(fresh) => dispatch(upsertBooking(fresh))} />}
                     </>
                 )}
 
@@ -238,7 +251,7 @@ export default function ServiceSheet({ booking: b, onClose }) {
                             </span>
                             <h3 className="mt-5 text-2xl font-extrabold">Waiting for {rider}</h3>
                             <p className="mx-auto mt-2 max-w-sm text-sm text-ink/65">
-                                Give <b className="text-ink">{inr(b.total)}</b> in cash. Your service closes as soon as the rider confirms they received it. This screen updates on its own.
+                                Give <b className="text-ink">{inr(b.amountDue ?? b.total)}</b> in cash.{b.walletAmount > 0 && ` ${inr(b.walletAmount)} is coming from your Orbit wallet.`} Your service closes as soon as the rider confirms they received it. This screen updates on its own.
                             </p>
                         </div>
                         <Summary b={b} today={today} />
@@ -251,7 +264,7 @@ export default function ServiceSheet({ booking: b, onClose }) {
                             <span data-pop className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-emerald-400 text-black shadow-[0_0_40px_rgba(52,211,153,0.45)]">
                                 <Check className="h-10 w-10" strokeWidth={3} />
                             </span>
-                            <h3 className="mt-5 text-2xl font-extrabold">{b.paymentMethod === 'online' ? 'Payment received' : 'Cash confirmed'}</h3>
+                            <h3 className="mt-5 text-2xl font-extrabold">{b.paymentMode === 'cash' ? 'Cash confirmed' : 'Payment received'}</h3>
                             <p className="mt-1 text-sm text-ink/65">Your service is complete. Enjoy the shine!</p>
                             {b.paymentStatus === 'paid' && (
                                 <p data-rise className="mx-auto mt-3 w-fit rounded-full border border-emerald-400/30 bg-emerald-400/10 px-4 py-1.5 text-sm font-semibold text-emerald-300">

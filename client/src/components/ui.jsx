@@ -5,14 +5,14 @@ import {
   Zap, Droplet, Droplets, Armchair, Gem, Car, CalendarClock, House, Sparkles,
   Leaf, ShieldCheck, CreditCard, Clock, MapPin, ChevronDown, ArrowRight, Star,
   Play, LocateFixed, Calendar, Check, ChevronLeft, ChevronRight, Menu, X,
-  Pause, PartyPopper, User, Phone, Mail, Lock, LogOut,
+  Pause, PartyPopper, User, Phone, Mail, Lock, LogOut, Wallet, Gift,
 } from 'lucide-react'
 
 const ICONS = {
   Zap, Droplet, Droplets, Armchair, Gem, Car, CalendarClock, House, Sparkles,
   Leaf, ShieldCheck, CreditCard, Clock, MapPin, ChevronDown, ArrowRight, Star,
   Play, LocateFixed, Calendar, Check, ChevronLeft, ChevronRight, Menu, X,
-  Pause, PartyPopper, User, Phone, Mail, Lock, LogOut,
+  Pause, PartyPopper, User, Phone, Mail, Lock, LogOut, Wallet, Gift,
 }
 
 export function Icon({ name, ...props }) {

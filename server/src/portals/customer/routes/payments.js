@@ -9,6 +9,7 @@ import { advanceStage } from '../../../shared/services/stageServices.js'
 import { loadUser, requireAuth } from '../../../shared/middleware/auth.js'
 import { viewOne } from '../../../shared/views/bookingView.js'
 import { PAYABLE_STAGES } from '../../../shared/stages.js'
+import { amountDue, applyWallet, completeWithWallet } from '../../../shared/services/wallet.js'
 import { withLock } from '../../../shared/utils/lock.js'
 
 const router = Router()
@@ -35,7 +36,7 @@ router.post(
   '/order',
   asyncHandler(async (req, res) => {
     requirePayments()
-    const { code } = codeInput.parse(req.body)
+    const { code, useWallet } = codeInput.extend({ useWallet: z.boolean().default(false) }).parse(req.body)
     await expireUnpaidBookings()
 
     // Locked per booking so two taps (or two tabs) can't create two payable orders.
@@ -51,7 +52,7 @@ router.post(
 
       // Switching from cash to online takes the "confirm cash" button away from the rider first.
       if (booking.stage === 'awaiting_cash') {
-        ;({ booking } = await advanceStage({
+        ; ({ booking } = await advanceStage({
           bookingCode: code,
           to: 'awaiting_payment',
           from: ['awaiting_cash'],
@@ -60,15 +61,24 @@ router.post(
         }))
       }
 
+      // Wallet share first; only the remainder goes to Razorpay. (Old prepay bookings pay in full.)
+      if (!legacyPrepay) {
+        booking = await applyWallet(booking, useWallet)
+        if (amountDue(booking) === 0) {
+          const done = await completeWithWallet(booking, { type: 'customer', name: req.user.name })
+          return { paid: true, booking: await viewOne(done, 'customer') }
+        }
+      }
+
       if (!booking.razorpayOrderId) {
-        const order = await createOrder({ amountInr: booking.total, receipt: booking.code, notes: { code: booking.code } })
+        const order = await createOrder({ amountInr: amountDue(booking), receipt: booking.code, notes: { code: booking.code } })
         booking.razorpayOrderId = order.id
         await booking.save()
       }
 
       return {
         orderId: booking.razorpayOrderId,
-        amount: booking.total * 100,
+        amount: amountDue(booking) * 100,
         currency: 'INR',
         keyId: config.razorpayKeyId,
         description: `${booking.serviceName} • ${booking.carLabel}`,
@@ -85,7 +95,8 @@ router.post(
     requirePayments()
     const input = verifyInput.parse(req.body)
     const booking = await ownBooking(req, input.code)
-    if (booking.razorpayOrderId !== input.razorpay_order_id) throw new HttpError(404, 'Booking not found')
+    const knownOrder = [booking.razorpayOrderId, ...(booking.staleOrderIds ?? [])].includes(input.razorpay_order_id)
+    if (!knownOrder) throw new HttpError(404, 'Booking not found')
 
     const valid = verifyPaymentSignature({
       orderId: input.razorpay_order_id,

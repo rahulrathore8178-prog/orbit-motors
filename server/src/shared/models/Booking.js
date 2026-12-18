@@ -52,10 +52,16 @@ const bookingSchema = new mongoose.Schema(
     razorpayPaymentId: String,
     razorpayRefundId: String,
     paidAt: Date,
+    // Part of `total` paid from the Orbit wallet; the rest is paid online or in cash.
+    walletAmount: { type: Number, default: 0 },
+    staleOrderIds: { type: [String], default: undefined }, // online orders replaced when the amount due changed
+    // Someone's promo code used on this wash, and whose it is.
+    promoCode: String,
+    referrer: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
     // How the customer actually paid, written by the server (never the browser) when the payment is confirmed.
     //   paymentMode  : upi | credit_card | debit_card | card | netbanking | wallet | emi | paylater | cash | online (provider gave no detail)
     //   paymentDetail: e.g. "name@okaxis", "Visa ••4242", "HDFC Bank", "Paytm"
-    paymentMode: { type: String, enum: ['upi', 'credit_card', 'debit_card', 'card', 'netbanking', 'wallet', 'emi', 'paylater', 'cash', 'online'] },
+    paymentMode: { type: String, enum: ['upi', 'credit_card', 'debit_card', 'card', 'netbanking', 'wallet', 'emi', 'paylater', 'cash', 'online', 'orbit_wallet'] },
     paymentDetail: String,
     cashDisputed: { type: Boolean, default: false }, // rider said the cash never arrived
     jobCode: String,
