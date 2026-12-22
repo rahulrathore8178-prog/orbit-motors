@@ -4,7 +4,6 @@ import { Booking, ACTIVE_STATUSES, BOOKING_STATUSES, STATUS_TRANSITIONS } from '
 import { advanceStage, stagePatch } from '../../shared/services/stageServices.js'
 import { viewOne, viewsFor } from '../../shared/views/bookingView.js'
 import { CANCELLABLE_STAGES, STAGE_LIST } from '../../shared/stages.js'
-import { Service, PAUSE_REASONS } from '../../shared/models/Service.js'
 import { CITIES } from '../../config/index.js'
 import { addDays, nowInZone } from '../../shared/utils/time.js'
 import { isValidObjectId } from 'mongoose'
@@ -23,6 +22,7 @@ import adminAuthRoutes from './routes/adminAuthRoutes.js'
 import { requireAdmin, requireSameOrigin } from './auth/session.js'
 import { Withdrawal } from '../../shared/models/Withdrawal.js'
 import withdrawalRoutes from './withdrawals.js'
+import serviceRoutes from './routes/serviceRoutes.js'
 
 const router = Router()
 
@@ -243,38 +243,6 @@ router.post(
   }),
 )
 
-router.get(
-  '/services',
-  asyncHandler(async (_req, res) => {
-    const services = await Service.find().sort({ price: 1 }).lean()
-    res.json(services.map(serviceView))
-  }),
-)
-
-const serviceUpdate = z
-  .object({
-    name: z.string().trim().min(2).max(60),
-    price: z.number().int().min(1).max(100000),
-    duration: z.number().int().min(5).max(480),
-    blurb: z.string().trim().max(120),
-    popular: z.boolean(),
-    active: z.boolean(),
-    pausedReason: z.enum(Object.keys(PAUSE_REASONS)).nullable(),
-    includes: z.array(z.string().trim().min(1).max(100)).max(12),
-    riderInstructions: z.array(z.string().trim().min(1).max(160)).max(15),
-  })
-  .partial()
-  .strict()
-  .refine((v) => Object.keys(v).length > 0, 'Nothing to update')
-
-router.patch(
-  '/services/:key',
-  asyncHandler(async (req, res) => {
-    const patch = serviceUpdate.parse(req.body)
-    const service = await Service.findOneAndUpdate({ key: req.params.key }, { $set: patch }, { returnDocument: 'after' }).lean()
-    if (!service) throw new HttpError(404, 'Service not found')
-    res.json(serviceView(service))
-  }),
-)
+router.use('/services', serviceRoutes)
 
 export default router

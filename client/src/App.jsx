@@ -24,7 +24,7 @@ import { LoaderScreen } from './components/OrbitalLoader'
 
 const blankBooking = (catalog, user) => ({
   carId: catalog.cars.some((c) => c.id === 'creta') ? 'creta' : catalog.cars[0]?.id,
-  serviceId: catalog.services.some((s) => s.id === 'deep') ? 'deep' : catalog.services[0]?.id,
+  serviceId: catalog.services.find((s) => !s.pausedReason)?.id,
   slotId: 's4',
   date: catalog.today,
   address: '',

@@ -93,7 +93,6 @@ export const paymentsEnabled = Boolean(config.razorpayKeyId && config.razorpayKe
 export const PAYMENT_HOLD_MINUTES = 15
 
 export const TIMEZONE = 'Asia/Kolkata'
-export const DOORSTEP_FEE = 49
 export const BOOKING_WINDOW_DAYS = 7
 
 export const CITIES = ['Delhi NCR', 'Mumbai', 'Bengaluru', 'Hyderabad', 'Pune', 'Chennai']
