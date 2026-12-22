@@ -5,7 +5,7 @@ import {
   Zap, Droplet, Droplets, Armchair, Gem, Car, CalendarClock, House, Sparkles,
   Leaf, ShieldCheck, CreditCard, Clock, MapPin, ChevronDown, ArrowRight, Star,
   Play, LocateFixed, Calendar, Check, ChevronLeft, ChevronRight, Menu, X,
-  Pause, PartyPopper, User, Phone, Mail, Lock, LogOut, Wallet, Gift,
+  Pause, PartyPopper, User, Phone, Mail, Lock, LogOut, Wallet, Gift, SprayCan, ShowerHead, Waves, Brush, Wrench, Sun, Wind, Snowflake, Disc3
 } from 'lucide-react'
 
 const ICONS = {
@@ -13,7 +13,13 @@ const ICONS = {
   Leaf, ShieldCheck, CreditCard, Clock, MapPin, ChevronDown, ArrowRight, Star,
   Play, LocateFixed, Calendar, Check, ChevronLeft, ChevronRight, Menu, X,
   Pause, PartyPopper, User, Phone, Mail, Lock, LogOut, Wallet, Gift,
+  SprayCan, ShowerHead, Waves, Brush, Wrench, Sun, Wind, Snowflake, Disc3,
 }
+
+export const SERVICE_ICONS = [
+  'Sparkles', 'Zap', 'Droplet', 'Droplets', 'SprayCan', 'ShowerHead', 'Waves', 'Car', 'Armchair', 'Gem',
+  'ShieldCheck', 'Brush', 'Wrench', 'Sun', 'Wind', 'Snowflake', 'Leaf', 'Star', 'Clock', 'Disc3',
+]
 
 export function Icon({ name, ...props }) {
   const C = ICONS[name] || Sparkles
@@ -23,7 +29,7 @@ export function Icon({ name, ...props }) {
 /** Image with a dark gradient fallback if the remote URL fails. */
 export function Img({ src, alt = '', className = '', ...rest }) {
   const [failed, setFailed] = useState(false)
-  if (failed) {
+  if (failed || !src) {
     return (
       <div
         role="img"

@@ -4,7 +4,7 @@ import {
     Car, MapPin, Sparkles, Calendar, Check, X, Plus, ChevronLeft, ArrowRight,
     Flame, Wallet, Loader2, LocateFixed, RotateCcw, ShieldCheck, Clock, Tag as TagIcon,
 } from 'lucide-react'
-import { PrimaryButton, GhostButton } from '../ui'
+import { PrimaryButton, GhostButton, Icon } from '../ui'
 import { api } from '../../api'
 import { useAuth } from '../../auth'
 import { priceFor, useCatalog } from '../../catalog'
@@ -276,7 +276,7 @@ function AddAddress({ onDone, onCancel }) {
 /* ───── Main modal / bottom sheet ───── */
 export default function BookingModal({ initial = {}, lastServiceKey, onClose, onBooked }) {
     const { user } = useAuth()
-    const { services, today, windowDays, doorstepFee } = useCatalog()
+    const { services, today, windowDays } = useCatalog()
     const cars = user.cars ?? []
     const addresses = user.addresses ?? []
 
@@ -315,7 +315,7 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
     const days = Array.from({ length: Math.max(1, windowDays - 1) }, (_, i) => addDays(today, i + 1))
 
     // Exact price: same formula as the old booking summary (service price x car multiplier + doorstep fee).
-    const fee = doorstepFee ?? DEFAULT_DOORSTEP_FEE
+    const fee = svc?.doorstepFee?.enabled ? svc.doorstepFee.amount : 0
     const multiplier = veh.data?.multiplier
     const priceReady = Number.isFinite(multiplier)
     const priceOf = (s) => (priceReady ? priceFor(s, { multiplier }) : null)
@@ -539,23 +539,23 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
                             {!done && step === 2 && (
                                 <>
                                     {priceReady && (
-                                        <p className="text-sm text-ink/60">
-                                            Prices are for your {car?.nickname || car?.label}. A doorstep fee of {inr(fee)} is added at the end.
-                                        </p>
-                                    )}
-                                    {services.map((s, i) => {
-                                        const p = priceOf(s)
-                                        return (
-                                            <Pick key={s.id} selected={serviceId === s.id} onClick={() => setServiceId(s.id)} icon={Sparkles} disabled={!!s.pausedReason}
-                                                title={s.name}
-                                                sub={`${s.duration ? `${s.duration} min · ` : ''}${p != null ? inr(p) : `from ${inr(s.price)}`}`}
-                                                tags={<>
-                                                    <PauseTag reason={s.pausedReason} />
-                                                    {(s.trending ?? i === 0) && <Tag hot><Flame className="h-3 w-3" /> Trending</Tag>}
-                                                    {s.id === lastServiceKey && <Tag><RotateCcw className="h-3 w-3" /> Last booked</Tag>}
-                                                </>} />
-                                        )
-                                    })}
+    <p className="text-sm text-ink/60">Prices are for your {car?.nickname || car?.label}.</p>
+)}
+{services.map((s) => {
+    const p = priceOf(s)
+    const extra = s.doorstepFee?.enabled && s.doorstepFee.amount ? ` + ${inr(s.doorstepFee.amount)} doorstep` : ''
+    return (
+        <Pick key={s.id} selected={serviceId === s.id} onClick={() => setServiceId(s.id)}
+            icon={(props) => <Icon name={s.icon} {...props} />} disabled={!!s.pausedReason}
+            title={s.name}
+            sub={`${s.duration} min · ${p != null ? inr(p) : `from ${inr(s.price)}`}${extra}`}
+            tags={<>
+                <PauseTag reason={s.pausedReason} />
+                {s.popular && <Tag hot><Flame className="h-3 w-3" /> Popular</Tag>}
+                {s.id === lastServiceKey && <Tag><RotateCcw className="h-3 w-3" /> Last booked</Tag>}
+            </>} />
+    )
+})}
                                 </>
                             )}
 
@@ -630,7 +630,7 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
                                             <>
                                                 <div className="space-y-2.5 text-sm">
                                                     <div className="flex justify-between gap-4"><span className="text-ink/60">Wash</span><span className="font-semibold">{inr(shownPrice)}</span></div>
-                                                    <div className="flex justify-between gap-4"><span className="text-ink/60">Doorstep fee</span><span className="font-semibold">{inr(shownFee)}</span></div>
+                                                    <div className="flex justify-between gap-4"><span className="text-ink/60">Doorstep fee</span><span className="font-semibold">{shownFee ? inr(shownFee) : 'Free'}</span></div>
                                                 </div>
                                                 <div className="my-4 h-px bg-white/10" />
                                                 <div className="flex items-baseline justify-between gap-4 text-xl font-extrabold">

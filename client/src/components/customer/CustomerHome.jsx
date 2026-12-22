@@ -4,7 +4,7 @@ import { Icon, Img, PrimaryButton, GhostButton } from '../ui'
 import { IMAGES } from '../../data'
 import { useCatalog } from '../../catalog'
 import { dayLabel } from '../../dates'
-import { categories, services, offers, tips, faqs, supportChannels } from '../../utils/customerDummy'
+import { offers, tips, faqs, supportChannels } from '../../utils/customerDummy'
 import { useAuth } from '../../auth'
 import { useDispatch, useSelector } from 'react-redux'
 import { fetchBookings, selectBookings, selectBookingsError } from '../../redux/slices/bookingsSlice'
@@ -469,12 +469,11 @@ function Garage({ user, onRename, onBook, onAddCar, onAddAddress }) {
 
 /* ───────────── Services ───────────── */
 function ServiceGrid({ onBook }) {
-    const { services: live } = useCatalog()
+    // Every card comes from the database (GET /api/services).
+    const { services } = useCatalog()
     const [cat, setCat] = useState('All')
-    // The cards are written here; whether a service is paused comes from the server's catalog.
-    const list = services
-        .filter((s) => cat === 'All' || s.category === cat)
-        .map((s) => ({ ...s, pausedReason: live.find((l) => l.id === s.id)?.pausedReason }))
+    const categories = ['All', ...new Set(services.map((s) => s.category).filter(Boolean))]
+    const list = services.filter((s) => cat === 'All' || s.category === cat)
 
     return (
         <section id="services" className="scroll-mt-28 pt-16 sm:pt-24">
@@ -520,15 +519,16 @@ function ServiceGrid({ onBook }) {
 
                             <PauseTag reason={s.pausedReason} className="relative mt-4" />
                             <h3 className="relative mt-5 text-xl font-bold sm:mt-6">{s.name}</h3>
-                            <p className="relative mt-2 text-sm leading-relaxed text-ink/60">{s.desc}</p>
+                            <p className="relative mt-2 text-sm leading-relaxed text-ink/60">{s.blurb}</p>
 
                             <ul className="relative mt-5 space-y-2.5">
-                                {s.features.map((f) => (
+                                {(s.includes ?? []).slice(0, 4).map((f) => (
                                     <li key={f} className="flex items-center gap-2.5 text-sm font-medium text-ink/80">
                                         <Icon name="Check" className="h-4 w-4 shrink-0 text-teal-brand" /> {f}
                                     </li>
                                 ))}
                             </ul>
+                            {s.includes?.length > 4 && <p className="relative mt-2 text-xs text-ink/50">+{s.includes.length - 4} more steps</p>}
 
                             <div className="relative mt-auto flex flex-wrap items-end justify-between gap-x-4 gap-y-3 pt-6 sm:pt-7">
                                 <div>
@@ -537,7 +537,7 @@ function ServiceGrid({ onBook }) {
                                         <span className="ml-1 text-xs font-medium text-ink/45">onwards</span>
                                     </p>
                                     <p className="mt-0.5 flex items-center gap-1.5 text-xs text-ink/50">
-                                        <Icon name="Clock" className="h-3.5 w-3.5" /> {s.duration}
+                                        <Icon name="Clock" className="h-3.5 w-3.5" /> {s.duration} min
                                     </p>
                                 </div>
                                 <PrimaryButton className="!px-5 !py-2.5 text-sm" disabled={!!s.pausedReason} onClick={() => onBook({ serviceId: s.id })}>
@@ -756,7 +756,7 @@ function Help() {
 /* ───────────── Page ───────────── */
 export default function CustomerHome({ update }) {
     const navigate = useNavigate()
-    const { services: catalogServices, today } = useCatalog()
+    const { today } = useCatalog()
     const { user, renameCar } = useAuth()
     const dispatch = useDispatch()
     const bookings = useSelector(selectBookings) // null = still loading

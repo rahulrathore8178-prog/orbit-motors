@@ -86,7 +86,7 @@ export const api = {
   payCash: (code, useWallet = false) => request(`/bookings/${encodeURIComponent(code)}/pay-cash`, json('POST', { useWallet })),
 
   getWallet: () => request('/wallet'),
-  
+
   applyPromo: (code, promoCode) => request('/wallet/promo', json('POST', { code, promoCode })),
 
   removePromo: (code) => request(`/wallet/promo/${encodeURIComponent(code)}`, { method: 'DELETE' }),
@@ -94,7 +94,7 @@ export const api = {
   // ----- Payments -----
   syncPayment: (code) => request('/payments/sync', json('POST', { code })),
 
-createPaymentOrder: (code, useWallet = false) => request('/payments/order', json('POST', { code, useWallet })),
+  createPaymentOrder: (code, useWallet = false) => request('/payments/order', json('POST', { code, useWallet })),
 
   verifyPayment: (body) => request('/payments/verify', json('POST', body)),
 
@@ -153,5 +153,13 @@ createPaymentOrder: (code, useWallet = false) => request('/payments/order', json
     withdrawals: () => request('/admin/withdrawals'),
 
     decideWithdrawal: (id, body) => request(`/admin/withdrawals/${encodeURIComponent(id)}`, json('PATCH', body)),
+
+    services: () => request('/admin/services'),
+
+    addService: (body) => request('/admin/services', json('POST', body)),
+
+    updateService: (key, patch) => request(`/admin/services/${encodeURIComponent(key)}`, json('PATCH', patch)),
+    
+    removeService: (key) => request(`/admin/services/${encodeURIComponent(key)}`, { method: 'DELETE' }),
   },
 }

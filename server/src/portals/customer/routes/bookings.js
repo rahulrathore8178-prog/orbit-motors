@@ -2,8 +2,8 @@ import { Router } from 'express'
 import { randomBytes } from 'node:crypto'
 import { z } from 'zod'
 import { Service, PAUSE_REASONS } from '../../../shared/models/Service.js'
-import { Booking, ACTIVE_STATUSES } from '../../../shared/models/Booking.js'
-import { CITIES, SLOTS, DOORSTEP_FEE, paymentsEnabled } from '../../../config/index.js'
+import { Booking } from '../../../shared/models/Booking.js'
+import { CITIES, SLOTS, paymentsEnabled } from '../../../config/index.js'
 import { isBookableDate, isSlotInPast } from '../../../shared/utils/time.js'
 import { asyncHandler, HttpError } from '../../../shared/utils/http.js'
 import { publicView } from '../utils/views.js'
@@ -115,16 +115,16 @@ router.post(
 
       booking = await applyWallet(booking, useWallet)
       if (amountDue(booking) === 0) return completeWithWallet(booking, actor)
-      ;({ booking } = await advanceStage({
-        bookingCode: booking.code,
-        to: 'awaiting_cash',
-        from: ['awaiting_payment'],
-        actor,
-        note: 'Chose to pay in cash',
-        set: { paymentMethod: 'on_service', cashDisputed: false },
-        where: { user: req.user._id, paymentStatus: 'unpaid' },
-        jobSet: { cashDue: amountDue(booking) },
-      }))
+        ; ({ booking } = await advanceStage({
+          bookingCode: booking.code,
+          to: 'awaiting_cash',
+          from: ['awaiting_payment'],
+          actor,
+          note: 'Chose to pay in cash',
+          set: { paymentMethod: 'on_service', cashDisputed: false },
+          where: { user: req.user._id, paymentStatus: 'unpaid' },
+          jobSet: { cashDue: amountDue(booking) },
+        }))
       return booking
     })
     res.json(await viewOne(result, 'customer'))
@@ -172,6 +172,7 @@ router.post(
     if (service.pausedReason) throw new HttpError(409, `${service.name} can't be booked right now (${PAUSE_REASONS[service.pausedReason]})`)
 
     const price = Math.round(service.price * vehicle.multiplier)
+    const fee = service.doorstepFee?.enabled ? service.doorstepFee.amount : 0
     await expireUnpaidBookings()
     // Checked and created under one lock so two customers can't both get the last free rider.
     const booking = await withLock(`${input.city}:${input.date}`, async () => {
@@ -196,8 +197,8 @@ router.post(
         customerName: input.customerName,
         phone: input.phone,
         price,
-        fee: DOORSTEP_FEE,
-        total: price + DOORSTEP_FEE,
+        fee,
+        total: price + fee,
         paymentMethod: 'on_service', // the real method is chosen after the customer approves the work
         serviceSnapshot: { includes: service.includes ?? [], riderInstructions: service.riderInstructions ?? [] },
         stageHistory: [{ stage: 'booked', by: 'customer', byName: input.customerName }],

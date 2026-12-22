@@ -73,5 +73,5 @@ export const FEATURES = [
 export const REVIEWS = [
   { name: 'Aarav M.', car: 'Hyundai Creta', text: 'Car looked brand new, and I never left my desk. Absolute game changer.' },
   { name: 'Priya S.', car: 'Honda City', text: 'Slot booking took 20 seconds. The team was punctual and super polite.' },
-  { name: 'Rohan K.', car: 'Toyota Fortuner', text: 'The Premium Detail is worth every rupee. The finish is unreal.' },
+  { name: 'Rohan K.', car: 'Toyota Fortuner', text: 'Worth every rupee. The finish is unreal.' },
 ]

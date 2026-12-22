@@ -1,6 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { api } from './api'
-import { SERVICE_IMAGES } from './data'
 
 export const CatalogContext = createContext(null)
 export const useCatalog = () => useContext(CatalogContext)
@@ -21,7 +20,7 @@ export function useCatalogData() {
           error: null,
           catalog: {
             ...config,
-            services: services.map((s) => ({ ...s, id: s.key, image: SERVICE_IMAGES[s.key] })),
+            services: services.map((s) => ({ ...s, id: s.key })),
             cars: cars.map((c) => ({ ...c, id: c.key })),
           },
         })

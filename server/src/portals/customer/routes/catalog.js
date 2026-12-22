@@ -35,7 +35,7 @@ router.get(
   '/services',
   asyncHandler(async (_req, res) => {
     const services = await Service.find({ active: true })
-      .sort({ price: 1 })
+      .sort({ sortOrder: 1, price: 1 })
       .lean()
 
     res.json(services.map(({ riderInstructions, ...rest }) => strip(rest)))
