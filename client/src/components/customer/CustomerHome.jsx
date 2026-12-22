@@ -14,6 +14,7 @@ import { AddAddressSheet, AddCarSheet } from './QuickAdd'
 import PromoShare from './PromoShare'
 import { api } from '../../api'
 import ServiceStatusCard, { openBookings } from './ServiceStatusCard'
+import PauseTag from '../PauseTag'
 
 const inr = (n) => '₹' + Math.round(n).toLocaleString('en-IN')
 const fmtDate = (iso) =>
@@ -468,8 +469,12 @@ function Garage({ user, onRename, onBook, onAddCar, onAddAddress }) {
 
 /* ───────────── Services ───────────── */
 function ServiceGrid({ onBook }) {
+    const { services: live } = useCatalog()
     const [cat, setCat] = useState('All')
-    const list = services.filter((s) => cat === 'All' || s.category === cat)
+    // The cards are written here; whether a service is paused comes from the server's catalog.
+    const list = services
+        .filter((s) => cat === 'All' || s.category === cat)
+        .map((s) => ({ ...s, pausedReason: live.find((l) => l.id === s.id)?.pausedReason }))
 
     return (
         <section id="services" className="scroll-mt-28 pt-16 sm:pt-24">
@@ -495,7 +500,7 @@ function ServiceGrid({ onBook }) {
             <div className="grid gap-5 sm:grid-cols-2 sm:gap-6 xl:grid-cols-3">
                 {list.map((s, i) => (
                     <Reveal key={s.id} delay={i * 70} className="min-w-0">
-                        <article className="glass-strong group relative isolate flex h-full flex-col overflow-hidden rounded-3xl p-5 hover:-translate-y-1.5 active:scale-[0.99] sm:p-7">
+                        <article className={`glass-strong group relative isolate flex h-full flex-col overflow-hidden rounded-3xl p-5 sm:p-7 ${s.pausedReason ? 'opacity-75' : 'hover:-translate-y-1.5 active:scale-[0.99]'}`}>
                             <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-teal-brand/10 blur-2xl transition duration-500 group-hover:bg-teal-brand/25 sm:blur-3xl" />
                             <Icon
                                 name={s.icon}
@@ -513,6 +518,7 @@ function ServiceGrid({ onBook }) {
                                 )}
                             </div>
 
+                            <PauseTag reason={s.pausedReason} className="relative mt-4" />
                             <h3 className="relative mt-5 text-xl font-bold sm:mt-6">{s.name}</h3>
                             <p className="relative mt-2 text-sm leading-relaxed text-ink/60">{s.desc}</p>
 
@@ -534,7 +540,7 @@ function ServiceGrid({ onBook }) {
                                         <Icon name="Clock" className="h-3.5 w-3.5" /> {s.duration}
                                     </p>
                                 </div>
-                                <PrimaryButton className="!px-5 !py-2.5 text-sm" onClick={() => onBook({ serviceId: s.id })}>
+                                <PrimaryButton className="!px-5 !py-2.5 text-sm" disabled={!!s.pausedReason} onClick={() => onBook({ serviceId: s.id })}>
                                     Book <Icon name="ArrowRight" className="h-4 w-4" />
                                 </PrimaryButton>
                             </div>

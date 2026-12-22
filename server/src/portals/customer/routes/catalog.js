@@ -169,7 +169,7 @@ router.get(
     // The exact duration is checked again when the booking is made.
     const [day, shortest] = await Promise.all([
       loadDay(city, date),
-      Service.findOne({ active: true }, 'duration').sort({ duration: 1 }).lean(),
+      Service.findOne({ active: true, pausedReason: null }, 'duration').sort({ duration: 1 }).lean(),
     ])
 
     res.json(

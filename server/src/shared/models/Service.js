@@ -1,5 +1,7 @@
 import mongoose from 'mongoose'
 
+export const PAUSE_REASONS = { coming_soon: 'Coming soon', unavailable: 'Unavailable' }
+
 const serviceSchema = new mongoose.Schema(
   {
     key: { type: String, required: true, unique: true },
@@ -11,7 +13,8 @@ const serviceSchema = new mongoose.Schema(
     riderInstructions: { type: [String], default: [] }, // rider's working checklist (never sent to the public catalog)
     icon: { type: String, default: 'Sparkles' },
     popular: { type: Boolean, default: false },
-    active: { type: Boolean, default: true },
+    active: { type: Boolean, default: true }, // false = hidden from customers completely
+    pausedReason: { type: String, enum: Object.keys(PAUSE_REASONS), default: null },
   },
   { timestamps: true },
 )

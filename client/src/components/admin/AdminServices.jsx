@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../api'
+import AdminServiceStatus from './AdminServiceStatus'
+import { ErrorNote, SubTabs } from './AdminUI'
 
 const inputCls = 'w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-sm outline-none focus:border-teal-brand/60 md:py-2'
-const COLS = 'md:grid-cols-[1fr_6rem_6rem_7rem_5.5rem] md:items-center md:gap-x-4'
+const COLS = 'md:grid-cols-[1fr_6rem_6rem_5.5rem] md:items-center md:gap-x-4'
 
 function Labelled({ label, children }) {
   return (
@@ -16,7 +18,6 @@ function Labelled({ label, children }) {
 function ServiceRow({ service, onSaved }) {
   const [price, setPrice] = useState(String(service.price))
   const [duration, setDuration] = useState(String(service.duration))
-  const [active, setActive] = useState(service.active)
   const lines = (arr) => (arr ?? []).join('\n')
   const toList = (text) => text.split('\n').map((t) => t.trim()).filter(Boolean)
   const [includes, setIncludes] = useState(lines(service.includes))
@@ -28,7 +29,6 @@ function ServiceRow({ service, onSaved }) {
   const dirty =
     Number(price) !== service.price ||
     Number(duration) !== service.duration ||
-    active !== service.active ||
     !same(includes, service.includes) ||
     !same(instructions, service.riderInstructions)
 
@@ -36,7 +36,7 @@ function ServiceRow({ service, onSaved }) {
     setBusy(true)
     setError('')
     try {
-      onSaved(await api.admin.updateService(service.key, { price: Number(price), duration: Number(duration), active, includes: toList(includes), riderInstructions: toList(instructions) }))
+      onSaved(await api.admin.updateService(service.key, { price: Number(price), duration: Number(duration), includes: toList(includes), riderInstructions: toList(instructions) }))
     } catch (e) {
       setError(e.message)
     } finally {
@@ -57,16 +57,12 @@ function ServiceRow({ service, onSaved }) {
       <Labelled label="Minutes">
         <input type="number" inputMode="numeric" min={5} max={480} value={duration} onChange={(e) => setDuration(e.target.value)} className={inputCls} aria-label={`${service.name} duration`} />
       </Labelled>
-      <label className="flex min-h-10 items-center gap-2">
-        <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="h-5 w-5 accent-yellow-400 md:h-4 md:w-4" />
-        Visible
-      </label>
       <div className="text-right">
         <button disabled={!dirty || busy} onClick={save} className="min-h-10 rounded-full bg-teal-brand px-5 py-2 text-xs font-bold text-black transition hover:brightness-110 disabled:opacity-30 md:min-h-0 md:px-4 md:py-1.5">
           {busy ? 'Saving…' : 'Save'}
         </button>
       </div>
-      <div className="col-span-2 md:col-span-5">
+      <div className="col-span-2 md:col-span-4">
         <button type="button" onClick={() => setShowDetails((v) => !v)} className="text-xs font-semibold text-teal-brand">
           {showDetails ? 'Hide' : 'Edit'} promises and rider checklist
         </button>
@@ -92,6 +88,7 @@ function ServiceRow({ service, onSaved }) {
 export default function AdminServices() {
   const [services, setServices] = useState(null)
   const [error, setError] = useState('')
+  const [tab, setTab] = useState('rates')
 
   useEffect(() => {
     api.admin.services().then(setServices).catch((e) => setError(e.message))
@@ -100,18 +97,26 @@ export default function AdminServices() {
   const replace = (updated) => setServices((list) => list.map((s) => (s.key === updated.key ? updated : s)))
 
   return (
-    <div>
-      <p className="mb-4 text-sm text-ink/60">Price is for a standard SUV; other cars apply their multiplier. Existing bookings keep the price they were made at.</p>
-      {error && <p role="alert" className="mb-4 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{error}</p>}
-      <div className="glass-strong overflow-hidden rounded-3xl">
-        <div className={`${COLS} hidden border-b border-white/10 px-5 py-4 text-xs font-semibold uppercase tracking-wide text-ink/50 md:grid`}>
-          {['Service', 'Price (₹)', 'Minutes', 'Status', ''].map((h, i) => <span key={h || i}>{h}</span>)}
+    <div className="space-y-5">
+      <SubTabs label="Services section" value={tab} onChange={setTab} tabs={[['rates', 'Rates'], ['services', 'Services']]} />
+      <ErrorNote>{error}</ErrorNote>
+      {!services && !error && <p className="px-5 py-10 text-center text-ink/60">Loading…</p>}
+
+      {services && tab === 'services' && <AdminServiceStatus services={services} onSaved={replace} />}
+
+      {services && tab === 'rates' && (
+        <div>
+          <p className="mb-4 text-sm text-ink/60">Price is for a standard SUV; other cars apply their multiplier. Existing bookings keep the price they were made at.</p>
+          <div className="glass-strong overflow-hidden rounded-3xl">
+            <div className={`${COLS} hidden border-b border-white/10 px-5 py-4 text-xs font-semibold uppercase tracking-wide text-ink/50 md:grid`}>
+              {['Service', 'Price (₹)', 'Minutes', ''].map((h, i) => <span key={h || i}>{h}</span>)}
+            </div>
+            {services.map((s) => (
+              <ServiceRow key={`${s.key}-${s.price}-${s.duration}`} service={s} onSaved={replace} />
+            ))}
+          </div>
         </div>
-        {services?.map((s) => (
-          <ServiceRow key={`${s.key}-${s.price}-${s.duration}-${s.active}`} service={s} onSaved={replace} />
-        ))}
-        {!services && !error && <p className="px-5 py-10 text-center text-ink/60">Loading…</p>}
-      </div>
+      )}
     </div>
   )
 }
