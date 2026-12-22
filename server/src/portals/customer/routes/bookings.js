@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { randomBytes } from 'node:crypto'
 import { z } from 'zod'
-import { Service } from '../../../shared/models/Service.js'
+import { Service, PAUSE_REASONS } from '../../../shared/models/Service.js'
 import { Booking, ACTIVE_STATUSES } from '../../../shared/models/Booking.js'
 import { CITIES, SLOTS, DOORSTEP_FEE, paymentsEnabled } from '../../../config/index.js'
 import { isBookableDate, isSlotInPast } from '../../../shared/utils/time.js'
@@ -169,6 +169,7 @@ router.post(
     if (!vehicle) throw new HttpError(400, 'Unknown car')
     const service = await Service.findOne({ key: input.serviceId, active: true }).lean()
     if (!service) throw new HttpError(400, 'Unknown service')
+    if (service.pausedReason) throw new HttpError(409, `${service.name} can't be booked right now (${PAUSE_REASONS[service.pausedReason]})`)
 
     const price = Math.round(service.price * vehicle.multiplier)
     await expireUnpaidBookings()

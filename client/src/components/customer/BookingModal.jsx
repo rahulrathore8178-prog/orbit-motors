@@ -9,6 +9,7 @@ import { api } from '../../api'
 import { useAuth } from '../../auth'
 import { priceFor, useCatalog } from '../../catalog'
 import { addDays } from '../../dates'
+import PauseTag from '../PauseTag'
 
 const inr = (n) => '₹' + Math.round(n).toLocaleString('en-IN')
 const addressLine = (a) =>
@@ -63,13 +64,14 @@ const Field = ({ label, children }) => (
     </label>
 )
 
-function Pick({ selected, onClick, icon: I, title, sub, tags }) {
+function Pick({ selected, onClick, icon: I, title, sub, tags, disabled }) {
     return (
         <button
             type="button"
             onClick={onClick}
             aria-pressed={selected}
-            className={`flex w-full items-center gap-4 rounded-2xl border p-4 text-left transition active:scale-[0.99] ${selected ? 'border-teal-brand bg-teal-brand/10 shadow-[0_0_0_1px_#facc15]' : 'border-white/10 bg-white/5 hover:border-white/25'
+            disabled={disabled}
+            className={`flex w-full items-center gap-4 rounded-2xl border p-4 text-left transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100 ${selected ? 'border-teal-brand bg-teal-brand/10 shadow-[0_0_0_1px_#facc15]' : 'border-white/10 bg-white/5 hover:border-white/25'
                 }`}
         >
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-teal-brand/10">
@@ -284,7 +286,8 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
         (initial.addressText && addresses.find((a) => addressLine(a) === initial.addressText)) ??
         addresses.find((a) => a.isDefault) ??
         addresses[0]
-    const initSvc = services.find((s) => s.id === initial.serviceId)?.id ?? (services.length === 1 ? services[0].id : '')
+    const bookable = services.filter((s) => !s.pausedReason)
+    const initSvc = bookable.find((s) => s.id === initial.serviceId)?.id ?? (bookable.length === 1 ? bookable[0].id : '')
 
     const [step, setStep] = useState(initCar && initAddr && initial.serviceId && initSvc ? 3 : 0)
     const [carId, setCarId] = useState(initCar?.id ?? '')
@@ -482,7 +485,7 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
                                     </span>
                                     <h3 className="mt-6 text-2xl font-extrabold">Booking confirmed</h3>
                                     <p className="mt-2 text-ink/60">
-                                        Pay only after you approve the finished wash. 
+                                        Pay only after you approve the finished wash.
                                         We will come to you {whenText === 'Tomorrow' ? 'tomorrow' : `on ${dateText}`}{slotLabel ? `, ${slotLabel}` : ''}.
                                     </p>
                                     <p className="mx-auto mt-6 w-fit rounded-xl border border-dashed border-teal-brand/50 px-6 py-3 font-mono text-lg font-bold tracking-widest text-teal-brand">
@@ -543,10 +546,11 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
                                     {services.map((s, i) => {
                                         const p = priceOf(s)
                                         return (
-                                            <Pick key={s.id} selected={serviceId === s.id} onClick={() => setServiceId(s.id)} icon={Sparkles}
+                                            <Pick key={s.id} selected={serviceId === s.id} onClick={() => setServiceId(s.id)} icon={Sparkles} disabled={!!s.pausedReason}
                                                 title={s.name}
                                                 sub={`${s.duration ? `${s.duration} min · ` : ''}${p != null ? inr(p) : `from ${inr(s.price)}`}`}
                                                 tags={<>
+                                                    <PauseTag reason={s.pausedReason} />
                                                     {(s.trending ?? i === 0) && <Tag hot><Flame className="h-3 w-3" /> Trending</Tag>}
                                                     {s.id === lastServiceKey && <Tag><RotateCcw className="h-3 w-3" /> Last booked</Tag>}
                                                 </>} />

@@ -1,4 +1,5 @@
 import { Icon, Img, inr } from './ui'
+import PauseTag from './PauseTag'
 import { priceFor, useCatalog } from '../catalog'
 
 export default function Services({ booking, update }) {
@@ -22,15 +23,18 @@ export default function Services({ booking, update }) {
       <div className="grid gap-6 pt-4 sm:grid-cols-2 xl:grid-cols-4">
         {services.map((s) => {
           const selected = booking.serviceId === s.id
+          const paused = Boolean(s.pausedReason)
+
           return (
             <button
               key={s.id}
               onClick={() => update({ serviceId: s.id })}
+              disabled={paused}
               className={`group glass-strong relative overflow-visible rounded-2xl text-left transition duration-300 hover:-translate-y-1.5 ${selected
-                  ? 'ring-2 ring-teal-brand shadow-[0_0_0_6px_rgba(250,204,21,0.12),0_25px_50px_-15px_rgba(250,204,21,0.45)]'
-                  : s.popular
-                    ? 'ring-1 ring-teal-brand/60'
-                    : ''
+                ? 'ring-2 ring-teal-brand shadow-[0_0_0_6px_rgba(250,204,21,0.12),0_25px_50px_-15px_rgba(250,204,21,0.45)]'
+                : s.popular
+                  ? 'ring-1 ring-teal-brand/60'
+                  : ''
                 }`}
             >
               {s.popular && (
@@ -49,6 +53,7 @@ export default function Services({ booking, update }) {
                 <span className="glass absolute left-4 top-4 grid h-12 w-12 place-items-center rounded-full">
                   <Icon name={s.icon} className="h-6 w-6 text-teal-brand" />
                 </span>
+                <PauseTag reason={s.pausedReason} className="absolute right-3 top-3" />
                 {selected && (
                   <span className="absolute right-3 top-3 grid h-7 w-7 place-items-center rounded-full bg-teal-brand text-black shadow">
                     <Icon name="Check" className="h-4 w-4" strokeWidth={3} />

@@ -4,7 +4,7 @@ import { Booking, ACTIVE_STATUSES, BOOKING_STATUSES, STATUS_TRANSITIONS } from '
 import { advanceStage, stagePatch } from '../../shared/services/stageServices.js'
 import { viewOne, viewsFor } from '../../shared/views/bookingView.js'
 import { CANCELLABLE_STAGES, STAGE_LIST } from '../../shared/stages.js'
-import { Service } from '../../shared/models/Service.js'
+import { Service, PAUSE_REASONS } from '../../shared/models/Service.js'
 import { CITIES } from '../../config/index.js'
 import { addDays, nowInZone } from '../../shared/utils/time.js'
 import { isValidObjectId } from 'mongoose'
@@ -259,6 +259,7 @@ const serviceUpdate = z
     blurb: z.string().trim().max(120),
     popular: z.boolean(),
     active: z.boolean(),
+    pausedReason: z.enum(Object.keys(PAUSE_REASONS)).nullable(),
     includes: z.array(z.string().trim().min(1).max(100)).max(12),
     riderInstructions: z.array(z.string().trim().min(1).max(160)).max(15),
   })
