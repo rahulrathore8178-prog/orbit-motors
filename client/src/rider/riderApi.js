@@ -161,8 +161,14 @@ export const riderApi = {
 
   completeJob: (id, note) => post(`/jobs/${encodeURIComponent(id)}/complete`, note ? { note } : {}),
 
-    // ----- Wallet -----
+  // ----- Wallet -----
   wallet: () => request('/wallet').then((d) => d.wallet),
 
   requestWithdrawal: (amount) => post('/wallet/withdrawals', { amount }).then((d) => d.wallet),
+
+  notifications: () => request('/notifications'),
+
+  readNotification: (id) => post(`/notifications/${id}/read`),
+  
+  emergencyCancel: (id, reason) => post(`/jobs/${id}/emergency`, { reason }),
 }

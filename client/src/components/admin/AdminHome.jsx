@@ -3,6 +3,7 @@ import { api } from '../../api'
 import AdminBookings from './AdminBookings'
 import AdminChart from './AdminChart'
 import { SubTabs, Tile, money } from './AdminUI'
+import { useSearchParams } from 'react-router-dom'
 
 const BOOKING_TABS = [
     ['pending', 'Pending', 'booked'],
@@ -22,6 +23,8 @@ export default function AdminHome({ stats, onChange }) {
     const [tab, setTab] = useState('pending')
     const [date, setDate] = useState('')
     const [analytics, setAnalytics] = useState(null)
+    const [params, setParams] = useSearchParams()
+    const booking = params.get('booking') ?? ''
 
     const loadAnalytics = useCallback(() => api.admin.analytics().then(setAnalytics).catch(() => { }), [])
     useEffect(() => {
@@ -75,7 +78,8 @@ export default function AdminHome({ stats, onChange }) {
             <section aria-label="Bookings" className="space-y-4">
                 <h2 className="text-lg font-bold">Services</h2>
                 <SubTabs label="Service stage" value={tab} onChange={(k) => { setTab(k); if (k !== 'pending') setDate('') }} tabs={BOOKING_TABS.map(([key, label, stages]) => [key, label, key === 'cancelled' ? 0 : count(stats, stages)])} />
-                <AdminBookings key={`${tab}-${date}`} stage={current[2]} date={date} onChange={changed} />
+                {booking && <button onClick={() => setParams({})} className="text-sm text-teal-brand">Show all bookings</button>}
+                <AdminBookings key={`${tab}-${date}-${booking}`} q={booking} stage={booking ? '' : current[2]} date={booking ? '' : date} onChange={changed} />
             </section>
         </div>
     )

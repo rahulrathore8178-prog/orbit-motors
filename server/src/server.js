@@ -6,6 +6,7 @@ import { registerNotificationListeners } from './portals/rider/services/notifica
 import { backfillStages } from './shared/services/stageServices.js'
 import { migrateRiderData } from './shared/services/migrate.js'
 import { runLeaveSweep } from './portals/rider/services/leaveService.js'
+import { runServiceSweep } from './shared/services/serviceAlerts.js'
 
 try {
   await connectDb()
@@ -22,5 +23,7 @@ await migrateRiderData() // shifts and payouts for older riders and jobs
 registerNotificationListeners()
 // Every minute: start leaves whose time has come, finish leaves that ended.
 setInterval(() => runLeaveSweep().catch((err) => console.error('Leave sweep failed', err)), 60_000).unref()
+
+setInterval(() => runServiceSweep().catch((err) => console.error('Service sweep failed', err)), 60_000).unref()
 
 createApp().listen(config.port, () => console.log(`API listening on http://localhost:${config.port}`))

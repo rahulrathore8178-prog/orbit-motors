@@ -9,6 +9,7 @@ import AdminHome from './AdminHome'
 import AdminPartners from './AdminPartners'
 import AdminServices from './AdminServices'
 import { PageLoader } from '../OrbitalLoader'
+import NotificationBell from '../NotificationBell'
 
 // Top bar on desktop, bottom bar on phones. Same three sections either way.
 const SECTIONS = [
@@ -44,6 +45,7 @@ function AdminPanel() {
         <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Admin</h1>
         {admin && (
           <div className="flex items-center gap-3">
+            <NotificationBell source={api.admin.adminNotifications} onOpen={() => setSection('home')} />
             <span className="text-sm text-ink/60">
               Signed in as <span className="font-semibold text-ink">{admin.name}</span>
             </span>

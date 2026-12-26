@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Camera, Check, Lock, MapPin, Phone } from 'lucide-react'
 import { mediaUrl } from '../api'
 import { PrimaryButton, inr } from '../components/ui'
@@ -82,6 +82,21 @@ function PhotoSection({ title, phase, job, editable, uploadingKey, onPick }) {
           />
         ))}
       </div>
+    </Card>
+  )
+}
+
+function EmergencyCancel({ job }) {
+  const navigate = useNavigate()
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState('')
+  if (job.status !== 'assigned' || new Date(job.scheduledAt) - Date.now() < 15 * 60_000) return null
+  const submit = () => riderApi.emergencyCancel(job._id, reason).then(() => navigate('/rider/jobs')).catch((e) => setError(e.message))
+  return (
+    <Card>
+      <textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for emergency" className={inputCls} />
+      <Notice>{error}</Notice>
+      <button onClick={submit} disabled={reason.trim().length < 5} className="mt-3 w-full rounded-full border border-red-400/40 py-3 text-sm font-bold text-red-300 disabled:opacity-40">Emergency cancel</button>
     </Card>
   )
 }
@@ -289,6 +304,7 @@ export default function JobDetail() {
       {job.status === 'awaitingPayment' && <Notice kind="success">Customer approved. Waiting for payment. If they pay online it completes on its own.</Notice>}
       {job.status === 'approved' && <Notice kind="success">{job.paymentMode ? `${paidLine(job)}. ` : 'Payment settled. '}This job is complete.</Notice>}
       {job.status === 'cancelled' && <Notice>This job was cancelled because the booking was cancelled.</Notice>}
+      <EmergencyCancel job={job} />
     </div>
   )
 }

@@ -56,7 +56,7 @@ const jobSchema = new Schema(
     paymentDetail: String,
     cashDue: Number, // what the rider has to collect when the customer chose cash
     servicemanNote: { type: String, trim: true, maxlength: 300 },
-
+    assignedAt: { type: Date, default: Date.now },
     // Written by the customer portal later.
     customerDecision: {
       decision: { type: String, enum: ['approved', 'rejected', 'rework'] },
