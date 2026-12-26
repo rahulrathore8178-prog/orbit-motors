@@ -3,8 +3,8 @@ import PauseTag from './PauseTag'
 import { priceFor, useCatalog } from '../catalog'
 
 export default function Services({ booking, update }) {
-  const { services, cars } = useCatalog()
-  const car = cars.find((c) => c.id === booking.carId)
+  const { services } = useCatalog()
+  const { car } = booking
 
   return (
     <section id="services" className="relative mx-auto max-w-[1480px] scroll-mt-24 px-5 pb-6 pt-10 lg:px-10">
@@ -12,7 +12,7 @@ export default function Services({ booking, update }) {
         <div>
           <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Choose your wash</h2>
           <p className="mt-2 text-sm text-ink/60">
-            Prices shown for <span className="font-semibold text-teal-brand">{car.label}</span> ({car.type})
+            {car ? <>Prices shown for <span className="font-semibold text-teal-brand">{car.label}</span> ({car.categoryLabel})</> : 'Search your car above to see its exact price'}
           </p>
         </div>
         <a href="#booking" className="flex items-center gap-1.5 font-semibold text-teal-brand transition hover:gap-3">
@@ -65,7 +65,11 @@ export default function Services({ booking, update }) {
                 <div>
                   <h3 className="text-lg font-bold">{s.name}</h3>
                   <div className="mt-2 flex items-center gap-3">
-                    <span className="text-2xl font-extrabold text-teal-brand">{inr(priceFor(s, car))}</span>
+                    <span className="text-2xl font-extrabold text-teal-brand">
+                      {!car ? <>{inr(s.price)}<span className="ml-1 text-xs text-ink/50">onwards</span></>
+                        : priceFor(s, car.category) != null ? inr(priceFor(s, car.category))
+                          : <span className="text-sm text-ink/50">Not available for your car</span>}
+                    </span>
                     <span className="flex items-center gap-1 text-sm font-medium text-ink/60">
                       <Icon name="Clock" className="h-4 w-4" /> {s.duration} min
                     </span>

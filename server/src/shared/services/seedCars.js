@@ -11,7 +11,7 @@ const toId = (s) => s.toUpperCase().replace(/[^A-Z0-9]+/g, '_')
 export async function seedCarsIfEmpty() {
     if (await CarModel.exists({})) return
     await CarCategory.bulkWrite(CATEGORIES.map((label, i) => ({
-        updateOne: { filter: { key: label.toLowerCase() }, update: { $setOnInsert: { label, sortOrder: i + 1 } }, upsert: true },
+        updateOne: { filter: { key: label.toLowerCase() }, update: { $setOnInsert: { label, sortOrder: i + 1, riderPayout: payoutFor(label) } }, upsert: true },
     })))
 
     const file = JSON.parse(await readFile(new URL('../../../vehicles.json', import.meta.url), 'utf-8'))

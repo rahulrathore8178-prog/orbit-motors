@@ -1,3 +1,4 @@
+import CarSearch from './CarSearch'
 import { useEffect, useRef, useState } from 'react'
 import { Icon, Img, PrimaryButton, GhostButton } from './ui'
 import { IMAGES } from '../data'
@@ -48,8 +49,7 @@ function Dropdown({ icon, value, options, onChange, renderValue }) {
 }
 
 export default function Hero({ booking, update }) {
-  const { cars, slots, today } = useCatalog()
-  const car = cars.find((c) => c.id === booking.carId)
+  const { slots, today } = useCatalog()
   const slot = slots.find((s) => s.id === booking.slotId)
 
   return (
@@ -155,18 +155,7 @@ export default function Hero({ booking, update }) {
                 onChange={(id) => update({ slotId: id })}
               />
 
-              <Dropdown
-                icon="Car"
-                value={car}
-                renderValue={(c) => `${c.type} • ${c.label}`}
-                options={cars.map((c) => ({
-                  key: c.id,
-                  value: c.id,
-                  label: `${c.type} • ${c.label}`,
-                  selected: c.id === booking.carId,
-                }))}
-                onChange={(id) => update({ carId: id })}
-              />
+              <CarSearch value={booking.car} onPick={(car) => update({ car })} />
 
               <a href="#booking" onClick={() => update({ step: booking.serviceId ? 2 : 1 })} className="block pt-1">
                 <PrimaryButton className="w-full">

@@ -32,6 +32,7 @@ const bookingSchema = new mongoose.Schema(
     carKey: { type: String, required: true },
     carLabel: { type: String, required: true },
     carCategory: String,
+    riderPayout: Number,
     serviceKey: { type: String, required: true },
     serviceName: { type: String, required: true },
     duration: { type: Number, required: true },

@@ -10,6 +10,7 @@ import { useAuth } from '../../auth'
 import { priceFor, useCatalog } from '../../catalog'
 import { addDays } from '../../dates'
 import PauseTag from '../PauseTag'
+import CarSearch from '../CarSearch'
 
 const inr = (n) => '₹' + Math.round(n).toLocaleString('en-IN')
 const addressLine = (a) =>
@@ -25,18 +26,6 @@ const STEPS = ['Choose your car', 'Where should we come?', 'Choose your wash', '
 // Used until the doorstep fee comes from the database / config.
 const DEFAULT_DOORSTEP_FEE = 49
 
-// Edit this list any time to change what customers see.
-const INCLUDED = [
-    'High-pressure wash from roof to wheels',
-    'Thick pressure foam sprayed into every deep crevice',
-    'Gentle hand rubbing for a crystal-clear finish',
-    'Pressure water rinse to flush out all foam and dirt',
-    'Alloy wheels and tyres scrubbed spotless',
-    'Door jambs, bonnet and boot edges cleaned',
-    'Glass and mirrors wiped streak-free',
-    'Dry microfibre wipe to remove every last bit of dust',
-    'Final quality check before we leave',
-]
 
 const field =
     'w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 font-medium outline-none transition placeholder:text-ink/40 focus:border-teal-brand/60'
@@ -158,6 +147,7 @@ function AddCar({ onDone, onCancel }) {
     return (
         <div className="space-y-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
             <h3 className="font-bold">Add a vehicle</h3>
+            <CarSearch onPick={(c) => setF((s) => ({ ...s, brandId: c.brandId, modelId: c.id }))} />
             <Field label="Brand">
                 <select value={f.brandId} onChange={set('brandId')} className={field}>
                     <option value="">Select brand</option>
@@ -314,12 +304,12 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
     const city = addr?.city
     const days = Array.from({ length: Math.max(1, windowDays - 1) }, (_, i) => addDays(today, i + 1))
 
-    // Exact price: same formula as the old booking summary (service price x car multiplier + doorstep fee).
+    // Exact price set by admin for this car's category, plus the doorstep fee.
     const fee = svc?.doorstepFee?.enabled ? svc.doorstepFee.amount : 0
-    const multiplier = veh.data?.multiplier
-    const priceReady = Number.isFinite(multiplier)
-    const priceOf = (s) => (priceReady ? priceFor(s, { multiplier }) : null)
+    const priceReady = Boolean(veh.data)
+    const priceOf = (s) => (priceReady ? priceFor(s, veh.data.category) : null)
     const price = svc ? priceOf(svc) : null
+    const unavailable = priceReady && svc != null && price == null
     const total = price != null ? price + fee : null
     // Once the booking exists, the server's numbers are the truth.
     const shownPrice = booking?.price ?? price
@@ -353,7 +343,7 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
         }
     }, [close])
 
-    // Load the chosen car's model (category label + multiplier) so prices can be exact
+    // Load the chosen car's model (its category) so prices can be exact
     useEffect(() => {
         if (!car) return setVeh({ data: null, loading: false, error: false })
         let off = false
@@ -431,7 +421,7 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
         }
     }
 
-    const canNext = [!!car, !!addr, !!svc, !!slotId, shownTotal != null && !!slotId][step]
+    const canNext = [!!car, !!addr, !!svc && !unavailable, !!slotId, shownTotal != null && !!slotId][step]
     const next = () => (step === 4 ? submit() : (setError(''), setStep(step + 1)))
     const slotLabel = sl.list.find((s) => s.id === slotId)?.label
     const dateText = dateObj(date).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
@@ -539,23 +529,23 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
                             {!done && step === 2 && (
                                 <>
                                     {priceReady && (
-    <p className="text-sm text-ink/60">Prices are for your {car?.nickname || car?.label}.</p>
-)}
-{services.map((s) => {
-    const p = priceOf(s)
-    const extra = s.doorstepFee?.enabled && s.doorstepFee.amount ? ` + ${inr(s.doorstepFee.amount)} doorstep` : ''
-    return (
-        <Pick key={s.id} selected={serviceId === s.id} onClick={() => setServiceId(s.id)}
-            icon={(props) => <Icon name={s.icon} {...props} />} disabled={!!s.pausedReason}
-            title={s.name}
-            sub={`${s.duration} min · ${p != null ? inr(p) : `from ${inr(s.price)}`}${extra}`}
-            tags={<>
-                <PauseTag reason={s.pausedReason} />
-                {s.popular && <Tag hot><Flame className="h-3 w-3" /> Popular</Tag>}
-                {s.id === lastServiceKey && <Tag><RotateCcw className="h-3 w-3" /> Last booked</Tag>}
-            </>} />
-    )
-})}
+                                        <p className="text-sm text-ink/60">Prices are for your {car?.nickname || car?.label}.</p>
+                                    )}
+                                    {services.map((s) => {
+                                        const p = priceOf(s)
+                                        const extra = s.doorstepFee?.enabled && s.doorstepFee.amount ? ` + ${inr(s.doorstepFee.amount)} doorstep` : ''
+                                        return (
+                                            <Pick key={s.id} selected={serviceId === s.id} onClick={() => setServiceId(s.id)}
+                                                icon={(props) => <Icon name={s.icon} {...props} />} disabled={!!s.pausedReason || (priceReady && p == null)}
+                                                title={s.name}
+                                                sub={`${s.duration} min · ${p != null ? inr(p) + extra : priceReady ? 'Not available for your car' : `from ${inr(s.price)}`}`}
+                                                tags={<>
+                                                    <PauseTag reason={s.pausedReason} />
+                                                    {s.popular && <Tag hot><Flame className="h-3 w-3" /> Popular</Tag>}
+                                                    {s.id === lastServiceKey && <Tag><RotateCcw className="h-3 w-3" /> Last booked</Tag>}
+                                                </>} />
+                                        )
+                                    })}
                                 </>
                             )}
 
@@ -623,7 +613,7 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
                                             </div>
                                         ) : shownTotal == null ? (
                                             <div className="text-center">
-                                                <p className="text-sm text-ink/65">We could not work out the price for your car.</p>
+                                                <p className="text-sm text-ink/65">{unavailable ? `${svc.name} isn't available for your car type yet.` : 'We could not work out the price for your car.'}</p>
                                                 <GhostButton className="mt-3" onClick={() => setVTick((t) => t + 1)}>Try again</GhostButton>
                                             </div>
                                         ) : (
@@ -644,10 +634,10 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
                                     <div className="rounded-2xl border border-teal-brand/30 bg-teal-brand/[0.06] p-4 sm:p-5">
                                         <div className="flex items-center gap-2">
                                             <ShieldCheck className="h-5 w-5 text-teal-brand" />
-                                            <h3 className="font-extrabold">{INCLUDED.length}-step {svc?.name} · all included</h3>
+                                            <h3 className="font-extrabold">{svc?.includes?.length ?? 0}-step {svc?.name} · all included</h3>
                                         </div>
                                         <ul className="mt-4 space-y-2.5">
-                                            {INCLUDED.map((t, i) => (
+                                            {(svc?.includes ?? []).map((t, i) => (
                                                 <li key={t} style={{ animationDelay: `${i * 60}ms` }} className="animate-fade-up flex items-start gap-3 text-sm font-medium text-ink/85">
                                                     <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-teal-brand text-black">
                                                         <Check className="h-3 w-3" strokeWidth={3.5} />

@@ -37,7 +37,7 @@ export async function getDashboard(servicemanId) {
     const queue = jobs.filter((j) => OPEN.includes(j.status)).sort(compareQueue)
     const awaiting = jobs.filter((j) => UNSETTLED.includes(j.status)).map((j) => ({ payout: j.payout ?? 0 }))
     const onDay = (day) => queue.filter((j) => j.scheduledAt && istDate(j.scheduledAt) === day).length
-    const isLarge = (j) => ['suv', 'muv'].includes(String(j.type).toLowerCase())
+    const isLarge = (j) => ['suv', 'muv', 'premium'].includes(String(j.type).toLowerCase())
 
     return {
         earnings: {

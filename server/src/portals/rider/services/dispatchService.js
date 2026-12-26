@@ -48,7 +48,7 @@ export async function assignJob(booking, servicemanId) {
       { _id: existing._id, status: { $in: [JOB_STATUS.ASSIGNED, JOB_STATUS.CANCELLED] } },
       {
         serviceman: serviceman._id, status: JOB_STATUS.ASSIGNED, assignedAt: new Date(),
-        payout: existing.payout ?? payoutFor(booking.carCategory)
+        payout: existing.payout ?? booking.riderPayout ?? payoutFor(booking.carCategory)
       },
       { returnDocument: 'after' }
     );
@@ -63,7 +63,7 @@ export async function assignJob(booking, servicemanId) {
       serviceman: serviceman._id,
       customer: { name: booking.customerName, phone: booking.phone },
       vehicle: { model: booking.carLabel, vehicleType: booking.carCategory },
-      payout: payoutFor(booking.carCategory),
+      payout: booking.riderPayout ?? payoutFor(booking.carCategory),
       durationMin: booking.duration,
       serviceName: booking.serviceName,
       serviceSnapshot: {
