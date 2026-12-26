@@ -4,7 +4,7 @@ import { User, publicUser } from '../../../shared/models/User.js'
 import { CITIES } from '../../../config/index.js'
 import { asyncHandler, HttpError } from '../../../shared/utils/http.js'
 import { endSession, loadUser, requireAuth, startSession } from '../../../shared/middleware/auth.js'
-import { resolveCatalogVehicle } from '../../../shared/data/vehicles.js'
+import { resolveCatalogVehicle } from '../../../shared/services/vehicleCatalog.js'
 import { IDENTITY_COOKIE, identityCookieOptions, readGoogleIdentity } from './googleAuth.js'
 
 /*

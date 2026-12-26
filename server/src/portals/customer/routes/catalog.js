@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 import { Service } from '../../../shared/models/Service.js'
 import { Car } from '../../../shared/models/Car.js'
-import { Brand } from '../../../shared/models/brand.js'
+import { brandModels, listBrands, searchCars } from '../../../shared/services/vehicleCatalog.js'
 import { hasCapacity, loadDay } from '../../../shared/services/availability.js'
 
 import {
@@ -51,85 +51,19 @@ router.get(
   }),
 )
 
-// Step 1: Vehicle brands
-router.get(
-  '/vehicles/brands',
-  asyncHandler(async (_req, res) => {
-    const brands = await Brand.find()
-      .select('brandId brandName models')
-      .sort({ brandName: 1 })
-      .lean()
+router.get('/vehicles/brands', asyncHandler(async (_req, res) => {
+  res.json({ success: true, brands: await listBrands() })
+}))
 
-    res.json({
-      success: true,
-      brands: brands.map((brand) => ({
-        id: brand.brandId,
-        name: brand.brandName,
-        modelCount: brand.models.length,
-      })),
-    })
-  }),
-)
+router.get('/vehicles/brands/:brandId/models', asyncHandler(async (req, res) => {
+  const data = await brandModels(req.params.brandId)
+  if (!data) throw new HttpError(404, 'Brand not found')
+  res.json({ success: true, ...data })
+}))
 
-// Category display info + price multiplier (keyed by categoryId stored in DB)
-const CATEGORY_META = {
-  HATCHBACK: { label: 'Hatchback', multiplier: 1, order: 1 },
-  SEDAN: { label: 'Sedan', multiplier: 1.2, order: 2 },
-  SUV: { label: 'SUV', multiplier: 1.4, order: 3 },
-}
-
-const categoryMeta = (id) =>
-  CATEGORY_META[id] || {
-    label: id.charAt(0) + id.slice(1).toLowerCase(),
-    multiplier: 1,
-    order: 99,
-  }
-
-// Step 2: Models by brand
-router.get(
-  '/vehicles/brands/:brandId/models',
-  asyncHandler(async (req, res) => {
-    const brand = await Brand.findOne({
-      brandId: req.params.brandId.toUpperCase(),
-    })
-      .select('brandId brandName models')
-      .lean()
-
-    if (!brand) {
-      throw new HttpError(404, 'Brand not found')
-    }
-
-    const models = brand.models.map((m) => {
-      const meta = categoryMeta(m.categoryId)
-      return {
-        id: m.modelId,
-        name: m.modelName,
-        label: `${brand.brandName} ${m.modelName}`, // e.g. "Hyundai Creta"
-        category: m.categoryId,
-        categoryLabel: meta.label,
-        multiplier: meta.multiplier,
-      }
-    })
-
-    // only categories this brand actually has, in a fixed order
-    const seen = new Map()
-    for (const m of models) {
-      if (!seen.has(m.category)) {
-        seen.set(m.category, { id: m.category, label: m.categoryLabel, order: categoryMeta(m.category).order })
-      }
-    }
-    const categories = [...seen.values()]
-      .sort((a, b) => a.order - b.order)
-      .map(({ id, label }) => ({ id, label }))
-
-    res.json({
-      success: true,
-      brand: { id: brand.brandId, name: brand.brandName },
-      categories,
-      models,
-    })
-  }),
-)
+router.get('/vehicles/search', asyncHandler(async (req, res) => {
+  res.json({ success: true, models: await searchCars(String(req.query.q ?? '').slice(0, 50)) })
+}))
 
 // Configuration
 router.get('/config', (_req, res) =>
