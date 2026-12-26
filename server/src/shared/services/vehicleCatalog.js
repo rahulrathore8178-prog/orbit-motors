@@ -11,7 +11,7 @@ const view = (m, category) => ({
     label: `${m.brandName} ${m.modelName}`,
     category: m.category.toUpperCase(),
     categoryLabel: category.label,
-    multiplier: 1, // kept for the current client; prices move to per-category in step 3
+    riderPayout: category.riderPayout,
 })
 
 async function findViews(filter, limit = 0) {
@@ -20,6 +20,9 @@ async function findViews(filter, limit = 0) {
         .sort({ brandName: 1, modelName: 1 }).limit(limit).lean()
     return { categories, models: cars.map((m) => view(m, categories.get(m.category))) }
 }
+
+export const listCategories = async () =>
+    [...(await activeCategories()).values()].map(({ key, label }) => ({ key, label }))
 
 export const listBrands = () => CarModel.aggregate([
     { $match: { active: true } },
@@ -66,6 +69,6 @@ export async function resolveCatalogVehicle(brandId, modelId) {
         label: `${car.brandName} ${car.modelName}`,
         category: category.key,
         categoryLabel: category.label,
-        multiplier: 1,
+        riderPayout: category.riderPayout,
     }
 }

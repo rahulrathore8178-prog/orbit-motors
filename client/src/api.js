@@ -46,7 +46,8 @@ export const api = {
   // ----- Catalog (public) -----
   services: () => request('/services'),
 
-  cars: () => request('/cars'),
+  categories: () => request('/vehicles/categories'),
+  searchCars: (q) => request(`/vehicles/search?q=${encodeURIComponent(q)}`),
 
   config: () => request('/config'),
 
@@ -144,6 +145,16 @@ export const api = {
     shiftRequests: () => request('/admin/shift-requests'),
 
     decideShift: (id, body) => request(`/admin/shift-requests/${encodeURIComponent(id)}`, json('PATCH', body)),
+
+    categories: () => request('/admin/catalog/categories'),
+    addCategory: (body) => request('/admin/catalog/categories', json('POST', body)),
+    updateCategory: (key, patch) => request(`/admin/catalog/categories/${key}`, json('PATCH', patch)),
+    removeCategory: (key) => request(`/admin/catalog/categories/${key}`, { method: 'DELETE' }),
+    cars: (params) => request(`/admin/catalog/cars?${params}`),
+    addCar: (body) => request('/admin/catalog/cars', json('POST', body)),
+    updateCar: (id, patch) => request(`/admin/catalog/cars/${id}`, json('PATCH', patch)),
+    moveCars: (ids, category) => request('/admin/catalog/cars/move', json('POST', { ids, category })),
+    removeCar: (id) => request(`/admin/catalog/cars/${id}`, { method: 'DELETE' }),
 
     // services
     services: () => request('/admin/services'),

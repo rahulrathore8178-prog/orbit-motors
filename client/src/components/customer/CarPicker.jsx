@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Icon } from '../ui'
 import { api } from '../../api'
+import CarSearch from '../CarSearch'
 
 const monogram = (name) => {
     const w = name.split(' ')
@@ -81,7 +82,10 @@ export default function CarPicker({ value, onChange }) {
     if (!brandId) {
         return (
             <div>
-                <p className="mb-3 px-1 text-sm font-semibold text-ink/70">Which company makes your car?</p>
+                <div className="mb-4">
+                    <CarSearch onPick={(c) => onChange({ ...value, brandId: c.brandId, modelId: c.id, label: c.label })} />
+                </div>
+                <p className="mb-3 px-1 text-sm font-semibold text-ink/70">Or pick your car company</p>
                 {!brands ? (
                     <div className="grid grid-cols-3 gap-3">
                         {Array.from({ length: 6 }).map((_, i) => (

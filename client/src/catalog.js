@@ -5,7 +5,7 @@ export const CatalogContext = createContext(null)
 export const useCatalog = () => useContext(CatalogContext)
 
 // Display estimate only; the server recalculates the real price on booking.
-export const priceFor = (service, car) => Math.round(service.price * car.multiplier)
+export const priceFor = (service, category) => service.prices?.[String(category).toLowerCase()] ?? null
 
 export function useCatalogData() {
   const [state, setState] = useState({ catalog: null, error: null })
@@ -13,15 +13,15 @@ export function useCatalogData() {
 
   useEffect(() => {
     let ignore = false
-    Promise.all([api.services(), api.cars(), api.config()])
-      .then(([services, cars, config]) => {
+    Promise.all([api.services(), api.categories(), api.config()])
+      .then(([services, categories, config]) => {
         if (ignore) return
         setState({
           error: null,
           catalog: {
             ...config,
             services: services.map((s) => ({ ...s, id: s.key })),
-            cars: cars.map((c) => ({ ...c, id: c.key })),
+            categories,
           },
         })
       })

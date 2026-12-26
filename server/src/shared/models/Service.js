@@ -8,6 +8,7 @@ const serviceSchema = new mongoose.Schema(
     name: { type: String, required: true },
     category: { type: String, default: '' },
     price: { type: Number, required: true, min: 0 },
+    prices: { type: mongoose.Schema.Types.Mixed }, // { hatchback: 299, suv: 399 }
     duration: { type: Number, required: true, min: 1 },
     blurb: { type: String, default: '' },
     includes: { type: [String], default: [] }, // steps shown to the customer

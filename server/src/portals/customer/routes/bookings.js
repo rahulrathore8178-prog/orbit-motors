@@ -19,6 +19,7 @@ import { hasCapacity, loadDay } from '../../../shared/services/availability.js'
 import { amountDue, applyWallet, completeWithWallet } from '../../../shared/services/wallet.js'
 import { withLock } from '../../../shared/utils/lock.js'
 import { toAdmin } from '../../../shared/services/serviceAlerts.js'
+import { priceOf } from '../../../shared/services/pricing.js'
 
 const router = Router()
 router.use(loadUser)
@@ -172,7 +173,8 @@ router.post(
     if (!service) throw new HttpError(400, 'Unknown service')
     if (service.pausedReason) throw new HttpError(409, `${service.name} can't be booked right now (${PAUSE_REASONS[service.pausedReason]})`)
 
-    const price = Math.round(service.price * vehicle.multiplier)
+    const price = priceOf(service, vehicle.category)
+    if (price == null) throw new HttpError(409, `${service.name} isn't available for ${vehicle.categoryLabel} cars yet`)
     const fee = service.doorstepFee?.enabled ? service.doorstepFee.amount : 0
     await expireUnpaidBookings()
     // Checked and created under one lock so two customers can't both get the last free rider.
@@ -187,6 +189,7 @@ router.post(
         carKey: vehicle.id,
         carLabel: vehicle.label,
         carCategory: vehicle.category,
+        riderPayout: vehicle.riderPayout,
         serviceKey: service.key,
         serviceName: service.name,
         duration: service.duration,

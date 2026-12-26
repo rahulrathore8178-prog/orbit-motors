@@ -5,6 +5,7 @@ const schema = new mongoose.Schema({
     label: { type: String, required: true, trim: true },
     sortOrder: { type: Number, default: 0 },
     active: { type: Boolean, default: true },
+    riderPayout: { type: Number, default: 150, min: 0 },
 }, { timestamps: true })
 
 export const CarCategory = mongoose.model('CarCategory', schema)

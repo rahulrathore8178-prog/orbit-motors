@@ -1,6 +1,6 @@
 // src/components/admin/Admin.jsx
 import { useCallback, useEffect, useState } from 'react'
-import { House, Tag, Users } from 'lucide-react'
+import { Car, House, Tag, Users } from 'lucide-react'
 import { PrimaryButton } from '../ui'
 import { api } from '../../api'
 import { AdminAuthProvider, useAdminAuth } from '../admin/AdminAuthContext'
@@ -8,6 +8,7 @@ import AdminAuthModal from './AdminAuthModal'
 import AdminHome from './AdminHome'
 import AdminPartners from './AdminPartners'
 import AdminServices from './AdminServices'
+import AdminCars from './AdminCars'
 import { PageLoader } from '../OrbitalLoader'
 import NotificationBell from '../NotificationBell'
 
@@ -16,6 +17,7 @@ const SECTIONS = [
   ['home', 'Home', House],
   ['partners', 'Manage partners', Users],
   ['services', 'Services & prices', Tag],
+  ['cars', 'Cars & categories', Car],
 ]
 
 function AdminPanel() {
@@ -81,14 +83,15 @@ function AdminPanel() {
             ))}
           </nav>
 
-          <div className="mt-6">
+          <div key={section} className="panel-in mt-6">
             {section === 'home' && <AdminHome stats={stats} onChange={loadStats} />}
             {section === 'partners' && <AdminPartners stats={stats} onChange={loadStats} />}
             {section === 'services' && <AdminServices />}
+            {section === 'cars' && <AdminCars />}
           </div>
 
           <nav aria-label="Admin sections" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-black/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
-            <ul className="mx-auto grid max-w-lg grid-cols-3">
+            <ul className="mx-auto grid max-w-lg grid-cols-4">
               {SECTIONS.map(([key, label, Icon]) => (
                 <li key={key}>
                   <button
@@ -100,7 +103,7 @@ function AdminPanel() {
                       <Icon className="h-5 w-5" />
                       {badge(key) > 0 && <span className="absolute -right-3 -top-2 grid min-w-4 place-items-center rounded-full bg-teal-brand px-1 text-[0.6rem] font-bold text-black">{badge(key)}</span>}
                     </span>
-                    {key === 'partners' ? 'Partners' : key === 'services' ? 'Services' : label}
+                    {key === 'partners' ? 'Partners' : key === 'services' ? 'Services' : key === 'cars' ? 'Cars' : label}
                   </button>
                 </li>
               ))}

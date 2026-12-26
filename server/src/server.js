@@ -1,6 +1,5 @@
 import { createApp } from './app.js'
 import { connectDb } from './db.js'
-import { seedIfEmpty } from './shared/catalog.js'
 import { config } from './config/index.js'
 import { registerNotificationListeners } from './portals/rider/services/notificationService.js'
 import { backfillStages } from './shared/services/stageServices.js'
@@ -8,6 +7,7 @@ import { migrateRiderData } from './shared/services/migrate.js'
 import { runLeaveSweep } from './portals/rider/services/leaveService.js'
 import { runServiceSweep } from './shared/services/serviceAlerts.js'
 import { seedCarsIfEmpty } from './shared/services/seedCars.js'
+import { migratePricing } from './shared/services/pricing.js'
 
 try {
   await connectDb()
@@ -17,8 +17,8 @@ try {
   process.exit(1)
 }
 
-await seedIfEmpty()
 await seedCarsIfEmpty()
+await migratePricing()
 await backfillStages() // bookings made before service stages existed
 await migrateRiderData() // shifts and payouts for older riders and jobs
 

@@ -5,11 +5,11 @@ import { ErrorNote } from './AdminUI'
 const input = 'mt-1 w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-teal-brand/60'
 const toList = (t) => t.split('\n').map((x) => x.trim()).filter(Boolean)
 
-export default function ServiceForm({ service = {}, onSave, onCancel }) {
+export default function ServiceForm({ service = {}, categories, onSave, onCancel }) {
     const [f, setF] = useState({
         name: service.name ?? '',
         category: service.category ?? '',
-        price: service.price ?? '',
+        prices: service.prices ?? {},
         duration: service.duration ?? '',
         blurb: service.blurb ?? '',
         icon: service.icon ?? 'Sparkles',
@@ -33,7 +33,7 @@ export default function ServiceForm({ service = {}, onSave, onCancel }) {
         try {
             await onSave({
                 ...rest,
-                price: Number(f.price),
+                prices: Object.fromEntries(Object.entries(f.prices).filter(([, v]) => v !== '').map(([k, v]) => [k, Number(v)])),
                 duration: Number(f.duration),
                 sortOrder: Number(f.sortOrder),
                 includes: toList(f.includes),
@@ -64,11 +64,23 @@ export default function ServiceForm({ service = {}, onSave, onCancel }) {
             <div className="grid gap-3 md:grid-cols-2">
                 {field('Name', 'name', { required: true, minLength: 2, maxLength: 60 })}
                 {field('Category', 'category', { maxLength: 30, placeholder: 'Exterior' })}
-                {field('Price (₹)', 'price', { type: 'number', required: true, min: 1 })}
                 {field('Minutes', 'duration', { type: 'number', required: true, min: 5, max: 480 })}
                 {field('Short description', 'blurb', { maxLength: 120 })}
                 {field('Image link (https)', 'image', { type: 'url', maxLength: 500 })}
                 {field('Display order', 'sortOrder', { type: 'number', min: 0 })}
+            </div>
+
+            <div>
+                <p className="mb-2 text-xs font-semibold text-ink/50">Price (₹) by car category. Leave empty if not offered.</p>
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+                    {categories.map((c) => (
+                        <label key={c.key} className="block text-xs font-semibold text-ink/50">
+                            {c.label}
+                            <input type="number" min={1} max={100000} className={input} value={f.prices[c.key] ?? ''}
+                                onChange={(e) => setF((v) => ({ ...v, prices: { ...v.prices, [c.key]: e.target.value } }))} />
+                        </label>
+                    ))}
+                </div>
             </div>
 
             <div>

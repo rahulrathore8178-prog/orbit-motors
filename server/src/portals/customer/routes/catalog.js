@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 import { Service } from '../../../shared/models/Service.js'
 import { Car } from '../../../shared/models/Car.js'
-import { brandModels, listBrands, searchCars } from '../../../shared/services/vehicleCatalog.js'
+import { brandModels, listBrands, listCategories, searchCars } from '../../../shared/services/vehicleCatalog.js'
 import { hasCapacity, loadDay } from '../../../shared/services/availability.js'
 
 import {
@@ -50,6 +50,10 @@ router.get(
     res.json(cars.map(strip))
   }),
 )
+
+router.get('/vehicles/categories', asyncHandler(async (_req, res) => {
+  res.json(await listCategories())
+}))
 
 router.get('/vehicles/brands', asyncHandler(async (_req, res) => {
   res.json({ success: true, brands: await listBrands() })

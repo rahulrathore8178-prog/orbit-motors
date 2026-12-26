@@ -23,7 +23,7 @@ import WalletPage from './components/customer/WalletPage'
 import { LoaderScreen } from './components/OrbitalLoader'
 
 const blankBooking = (catalog, user) => ({
-  carId: catalog.cars.some((c) => c.id === 'creta') ? 'creta' : catalog.cars[0]?.id,
+  car: null,
   serviceId: catalog.services.find((s) => !s.pausedReason)?.id,
   slotId: 's4',
   date: catalog.today,
@@ -95,6 +95,7 @@ function Site({ catalog }) {
     <CatalogContext.Provider value={value}>
       <div className="relative overflow-x-hidden">
         <Navbar city={city} setCity={setCity} />
+        <div key={pathname} className="page-in">
         <Routes>
           {/* Public landing: logged-in users are redirected to their role's home */}
           <Route
@@ -152,6 +153,7 @@ function Site({ catalog }) {
           <Route path="/partner/login" element={<Navigate to="/rider/login" replace />} />
           <Route path="*" element={<Message title="Page not found" />} />
         </Routes>
+        </div>
         <Footer />
         {user?.role !== 'admin' && user && <LiveService key={user.id} />}
       </div>

@@ -1,7 +1,9 @@
 import { connectDb, disconnectDb } from '../db.js'
-import { seedCatalog } from '../shared/catalog.js'
+import { seedCarsIfEmpty } from '../shared/services/seedCars.js'
+import { migratePricing } from '../shared/services/pricing.js'
 
 await connectDb()
-await seedCatalog()
+await seedCarsIfEmpty()
+await migratePricing()
 console.log('Catalog seeded')
 await disconnectDb()

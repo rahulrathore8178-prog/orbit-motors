@@ -25,6 +25,7 @@ import withdrawalRoutes from './withdrawals.js'
 import serviceRoutes from './routes/serviceRoutes.js'
 import { toRider } from '../../shared/services/serviceAlerts.js'
 import { notificationRoutes } from '../../shared/controllers/notificationController.js'
+import carRoutes from './routes/carRoutes.js'
 
 const router = Router()
 
@@ -249,5 +250,6 @@ router.post(
 )
 
 router.use('/services', serviceRoutes)
+router.use('/catalog', carRoutes)
 
 export default router
