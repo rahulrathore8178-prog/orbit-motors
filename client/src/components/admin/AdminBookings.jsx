@@ -24,15 +24,15 @@ function Cell({ label, children }) {
   )
 }
 
-export default function AdminBookings({ onChange, stage, date = '' }) {
+export default function AdminBookings({ onChange, stage, date = '', q = '' }) {
+  const [filters, setFilters] = useState({ city: '', date, q, stage })
+  const [search, setSearch] = useState(q)
+  const [openCode, setOpenCode] = useState(q)
   const { cities, today } = useCatalog()
-  const [filters, setFilters] = useState({ city: '', date, q: '', stage })
-  const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [busyCode, setBusyCode] = useState('')
-  const [openCode, setOpenCode] = useState('')
 
   useEffect(() => {
     const t = setTimeout(() => {

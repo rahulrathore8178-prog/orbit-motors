@@ -159,7 +159,12 @@ export const api = {
     addService: (body) => request('/admin/services', json('POST', body)),
 
     updateService: (key, patch) => request(`/admin/services/${encodeURIComponent(key)}`, json('PATCH', patch)),
-    
+
     removeService: (key) => request(`/admin/services/${encodeURIComponent(key)}`, { method: 'DELETE' }),
+
+    adminNotifications: {
+      list: () => request('/admin/notifications'),
+      read: (id) => request(`/admin/notifications/${id}/read`, { method: 'POST' }),
+    },
   },
 }

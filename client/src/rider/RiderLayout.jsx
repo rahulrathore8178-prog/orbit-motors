@@ -5,6 +5,8 @@ import { useLocationSharing } from './useLocationSharing'
 import { Avatar } from './riderUi'
 import { LogoMark } from '../components/ui'
 import { LoaderScreen } from '../components/OrbitalLoader'
+import { riderApi } from './riderApi'
+import NotificationBell from '../components/NotificationBell'
 
 const NAV = [
   ['/rider', 'Home', House, true],
@@ -29,6 +31,7 @@ export default function RiderLayout() {
             <LogoMark className="h-7" />
             <span className="text-sm font-extrabold tracking-wide">ORBIT <span className="text-teal-brand">RIDER</span></span>
           </span>
+          <NotificationBell source={{ list: riderApi.notifications, read: riderApi.readNotification }} />
           <NavLink to="/rider/profile" className="flex items-center gap-2" aria-label="Your profile">
             <span className="font-mono text-xs text-ink/50">{serviceman.staffId}</span>
             <Avatar src={serviceman.photoUrl} name={serviceman.name} className="h-8 w-8 text-xs" />

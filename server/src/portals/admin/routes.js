@@ -23,12 +23,15 @@ import { requireAdmin, requireSameOrigin } from './auth/session.js'
 import { Withdrawal } from '../../shared/models/Withdrawal.js'
 import withdrawalRoutes from './withdrawals.js'
 import serviceRoutes from './routes/serviceRoutes.js'
+import { toRider } from '../../shared/services/serviceAlerts.js'
+import { notificationRoutes } from '../../shared/controllers/notificationController.js'
 
 const router = Router()
 
 router.use(requireSameOrigin)   // CSRF guard on every non-GET
 router.use(adminAuthRoutes)     // /register /login /me /logout  (public)
 router.use(requireAdmin)        // everything below needs an admin session
+router.use('/notifications', notificationRoutes(() => ({ role: 'admin' })))
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -229,6 +232,8 @@ router.post(
       note: `${serviceman.name} (${serviceman.staffId}) assigned`,
       set: { jobCode: job.jobCode, servicemanName: serviceman.name },
     })
+    await toRider(job, serviceman._id, `assigned:${job.jobCode}:${serviceman._id}`,
+      'New service assigned', `${booking.serviceName} on ${booking.date}, ${booking.slotLabel}`)
     res.json(await viewOne(updated, 'admin'))
   }),
 )

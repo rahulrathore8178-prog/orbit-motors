@@ -45,8 +45,11 @@ export async function assignJob(booking, servicemanId) {
   const existing = await Job.findOne({ bookingCode: booking.code });
   if (existing) {
     const moved = await Job.findOneAndUpdate(
-      { _id: existing._id, status: JOB_STATUS.ASSIGNED },
-      { serviceman: serviceman._id, payout: existing.payout ?? payoutFor(booking.carCategory) },
+      { _id: existing._id, status: { $in: [JOB_STATUS.ASSIGNED, JOB_STATUS.CANCELLED] } },
+      {
+        serviceman: serviceman._id, status: JOB_STATUS.ASSIGNED, assignedAt: new Date(),
+        payout: existing.payout ?? payoutFor(booking.carCategory)
+      },
       { returnDocument: 'after' }
     );
     if (!moved) throw new HttpError(409, 'This job has already started and cannot be reassigned');

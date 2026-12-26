@@ -18,6 +18,7 @@ import { resolveCatalogVehicle } from '../../../shared/data/vehicles.js'
 import { hasCapacity, loadDay } from '../../../shared/services/availability.js'
 import { amountDue, applyWallet, completeWithWallet } from '../../../shared/services/wallet.js'
 import { withLock } from '../../../shared/utils/lock.js'
+import { toAdmin } from '../../../shared/services/serviceAlerts.js'
 
 const router = Router()
 router.use(loadUser)
@@ -204,6 +205,8 @@ router.post(
         stageHistory: [{ stage: 'booked', by: 'customer', byName: input.customerName }],
       })
     })
+    await toAdmin(`booked:${booking.code}`, 'New booking',
+      `${booking.serviceName} on ${booking.date}, ${booking.slotLabel}`, booking.code)
     res.status(201).json(publicView(booking))
   }),
 )

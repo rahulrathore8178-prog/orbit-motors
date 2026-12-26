@@ -2,6 +2,7 @@
 // withdrawals, so it can never drift out of sync with the job data.
 import { JOB_STATUS, WITHDRAWAL_POLICY, WITHDRAWAL_STATUS } from '../../../config/rider.js';
 import { Job } from '../../../shared/models/Job.js';
+import { Penalty } from '../../../shared/models/Penalty.js';
 import { Withdrawal } from '../../../shared/models/Withdrawal.js';
 import { ApiError } from '../utils/ApiError.js';
 
@@ -14,13 +15,22 @@ const sumOf = async (Model, match, field) => {
     return row?.total ?? 0;
 };
 
+async function applyPenalties(serviceman) {
+    for (const p of await Penalty.find({ serviceman, appliedJob: null })) {
+        const next = await Job.findOne({ serviceman, status: JOB_STATUS.APPROVED, settledAt: { $gt: p.createdAt } }).sort({ settledAt: 1 });
+        if (next) await Penalty.updateOne({ _id: p._id }, { appliedJob: next._id });
+    }
+}
+
 async function getBalances(servicemanId) {
-    const [earned, withdrawn, held] = await Promise.all([
+    await applyPenalties(servicemanId);
+    const [earned, withdrawn, held, penalties] = await Promise.all([
         sumOf(Job, { serviceman: servicemanId, status: JOB_STATUS.APPROVED }, 'payout'),
         sumOf(Withdrawal, { serviceman: servicemanId, status: APPROVED }, 'amount'),
         sumOf(Withdrawal, { serviceman: servicemanId, status: PENDING }, 'amount'),
+        Penalty.find({ serviceman: servicemanId, appliedJob: { $ne: null } }).lean(),
     ]);
-    const balance = earned - withdrawn; // debited only when the admin approves
+    const balance = earned - withdrawn - penalties.reduce((sum, p) => sum + p.amount, 0);
     return { earned, withdrawn, held, balance, available: balance - held };
 }
 
