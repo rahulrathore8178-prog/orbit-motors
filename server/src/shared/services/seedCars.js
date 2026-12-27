@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { CarCategory } from '../models/CarCategory.js'
 import { CarModel } from '../models/CarModel.js'
 import { Brand } from '../models/brand.js'
+import { payoutFor } from '../utils/shifts.js'
 
 const CATEGORIES = ['Hatchback', 'Sedan', 'SUV', 'MUV', 'Premium']
 const PREMIUM = { BMW: ['3 Series', '5 Series', 'X1'], 'Mercedes-Benz': ['C-Class', 'E-Class', 'GLA'], Audi: ['A4', 'A6', 'Q3'] }
