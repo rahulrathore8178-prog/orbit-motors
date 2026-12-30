@@ -15,7 +15,6 @@ import {
 
 import {
   isBookableDate,
-  isSlotInPast,
   nowInZone,
 } from '../../../shared/utils/time.js'
 
@@ -25,6 +24,8 @@ import {
 } from '../../../shared/utils/http.js'
 
 import { expireUnpaidBookings } from '../../../shared/services/payments.js'
+
+import { getBookingSettings, isSlotClosed } from '../../../shared/services/bookingSettings.js'
 
 const router = Router()
 
@@ -70,14 +71,16 @@ router.get('/vehicles/search', asyncHandler(async (req, res) => {
 }))
 
 // Configuration
-router.get('/config', (_req, res) =>
+router.get('/config', asyncHandler(async (_req, res) => {
+  const { sameDayEnabled } = await getBookingSettings()
   res.json({
     cities: CITIES,
     today: nowInZone().date,
     windowDays: BOOKING_WINDOW_DAYS,
     onlinePayments: paymentsEnabled,
-  }),
-)
+    sameDayEnabled,
+  })
+}))
 
 // Slots validation
 const slotsQuery = z.object({
@@ -97,6 +100,7 @@ router.get(
           id: s.id,
           label: s.label,
           taken: true,
+          closed: true,
         })),
       )
     }
@@ -105,17 +109,22 @@ router.get(
 
     // A slot is open while some rider on shift can still fit at least the shortest service.
     // The exact duration is checked again when the booking is made.
-    const [day, shortest] = await Promise.all([
+    const [day, shortest, settings] = await Promise.all([
       loadDay(city, date),
       Service.findOne({ active: true, pausedReason: null }, 'duration').sort({ duration: 1 }).lean(),
+      getBookingSettings(),
     ])
 
     res.json(
-      SLOTS.map((s) => ({
-        id: s.id,
-        label: s.label,
-        taken: isSlotInPast(date, s.minutes) || !hasCapacity(day, s.minutes, shortest?.duration ?? 30),
-      })),
+      SLOTS.map((s) => {
+        const closed = isSlotClosed(date, s.minutes, settings) // passed, too soon, or same-day is off
+        return {
+          id: s.id,
+          label: s.label,
+          closed,
+          taken: closed || !hasCapacity(day, s.minutes, shortest?.duration ?? 30),
+        }
+      }),
     )
   }),
 )

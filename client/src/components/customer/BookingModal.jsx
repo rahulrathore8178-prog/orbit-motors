@@ -283,7 +283,8 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
     const [carId, setCarId] = useState(initCar?.id ?? '')
     const [addrId, setAddrId] = useState(initAddr?.id ?? '')
     const [serviceId, setServiceId] = useState(initSvc)
-    const [date, setDate] = useState(addDays(today, 1)) // bookings start from tomorrow
+    const [picked, setDate] = useState('') // '' until the customer taps a day
+    const [live, setLive] = useState(null) // fresh config: the admin may have changed same-day since the site loaded
     const [slotId, setSlotId] = useState('')
     const [adding, setAdding] = useState(null)
     const [sl, setSl] = useState({ list: [], loading: false, error: false })
@@ -302,7 +303,13 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
     const addr = addresses.find((a) => a.id === addrId)
     const svc = services.find((s) => s.id === serviceId)
     const city = addr?.city
-    const days = Array.from({ length: Math.max(1, windowDays - 1) }, (_, i) => addDays(today, i + 1))
+    const now = live?.today ?? today
+    const sameDay = Boolean(live?.sameDayEnabled)
+    const first = sameDay ? 0 : 1
+    const days = Array.from({ length: Math.max(1, windowDays - first) }, (_, i) => addDays(now, i + first))
+    const date = days.includes(picked) ? picked : days[0]
+
+    useEffect(() => { api.config().then(setLive).catch(() => { }) }, [step])
 
     // Exact price set by admin for this car's category, plus the doorstep fee.
     const fee = svc?.doorstepFee?.enabled ? svc.doorstepFee.amount : 0
@@ -361,23 +368,41 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
         }
     }, [car?.brandId, car?.modelId, vTick]) // eslint-disable-line react-hooks/exhaustive-deps
 
-    // Load slots for the chosen day + the address city
+    // Load slots for the chosen day + city, then re-check quietly so passed slots close on their own.
     useEffect(() => {
-        if (step !== 3 || !city) return
+        if (step < 3 || !city || booking) return
         let off = false
-        setSl((s) => ({ ...s, loading: true, error: false }))
-        api
-            .slots(date, city)
-            .then((list) => {
-                if (off) return
-                setSl({ list, loading: false, error: false })
-                setSlotId((id) => (list.some((s) => s.id === id && !s.taken) ? id : ''))
-            })
-            .catch(() => !off && setSl({ list: [], loading: false, error: true }))
+        const load = (quiet) => {
+            if (!quiet) setSl((s) => ({ ...s, loading: true, error: false }))
+            api
+                .slots(date, city)
+                .then((list) => {
+                    if (off) return
+                    // Nothing left today: move on to tomorrow unless the customer chose today.
+                    if (!picked && date === now && list.every((s) => s.closed)) return setDate(addDays(now, 1))
+                    setSl({ list, loading: false, error: false })
+                    setSlotId((id) => (list.some((s) => s.id === id && !s.taken) ? id : ''))
+                })
+                .catch(() => !off && !quiet && setSl({ list: [], loading: false, error: true }))
+        }
+        load(false)
+        const refresh = () => load(true)
+        const id = setInterval(refresh, 30_000)
+        window.addEventListener('focus', refresh)
         return () => {
             off = true
+            clearInterval(id)
+            window.removeEventListener('focus', refresh)
         }
-    }, [step, date, city, tick])
+    }, [step, date, city, tick, booking, sameDay, picked])
+
+    // The chosen slot closed while reviewing: go back and pick again.
+    useEffect(() => {
+        if (step === 4 && !slotId && !booking) {
+            setStep(3)
+            setError('That slot just closed. Please pick another time.')
+        }
+    }, [step, slotId, booking])
 
     // Swipe-down to close (phones only, from the header area)
     const onTS = (e) => {
@@ -425,7 +450,8 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
     const next = () => (step === 4 ? submit() : (setError(''), setStep(step + 1)))
     const slotLabel = sl.list.find((s) => s.id === slotId)?.label
     const dateText = dateObj(date).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
-    const whenText = date === addDays(today, 1) ? 'Tomorrow' : dateText
+    const whenText = date === now ? 'Today' : date === addDays(now, 1) ? 'Tomorrow' : dateText
+    const openSlots = sl.list.filter((s) => !(date === now && s.closed)) // hide today's passed slots
     const showCarForm = adding === 'car' || cars.length === 0
     const showAddrForm = adding === 'address' || addresses.length === 0
 
@@ -476,7 +502,7 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
                                     <h3 className="mt-6 text-2xl font-extrabold">Booking confirmed</h3>
                                     <p className="mt-2 text-ink/60">
                                         Pay only after you approve the finished wash.
-                                        We will come to you {whenText === 'Tomorrow' ? 'tomorrow' : `on ${dateText}`}{slotLabel ? `, ${slotLabel}` : ''}.
+                                        We will come to you {['Today', 'Tomorrow'].includes(whenText) ? whenText.toLowerCase() : `on ${dateText}`}{slotLabel ? `, ${slotLabel}` : ''}.
                                     </p>
                                     <p className="mx-auto mt-6 w-fit rounded-xl border border-dashed border-teal-brand/50 px-6 py-3 font-mono text-lg font-bold tracking-widest text-teal-brand">
                                         {booking?.code}
@@ -551,15 +577,16 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
 
                             {!done && step === 3 && (
                                 <>
-                                    <p className="text-sm text-ink/60">Bookings open from tomorrow. Pick a day and a time.</p>
+                                    <p className="text-sm text-ink/60">{sameDay ? 'Same-day booking is open.' : 'Bookings open from tomorrow.'} Pick a day and a time.</p>
+                                    {error && <p role="alert" className="panel-in text-sm text-red-300">{error}</p>}
                                     <div className="no-scrollbar -mx-5 flex gap-2.5 overflow-x-auto px-5 pb-2">
                                         {days.map((d, i) => {
                                             const o = dateObj(d)
                                             const on = d === date
                                             return (
-                                                <button key={d} type="button" onClick={() => { setDate(d); setSlotId('') }}
-                                                    className={`flex w-[4.5rem] shrink-0 flex-col items-center rounded-2xl border py-3 transition active:scale-95 ${on ? 'border-teal-brand bg-teal-brand text-black' : 'border-white/10 bg-white/5'}`}>
-                                                    <span className="text-xs font-semibold opacity-70">{i === 0 ? 'Tmrw' : o.toLocaleDateString('en-IN', { weekday: 'short' })}</span>
+                                                <button key={d} type="button" onClick={() => { setDate(d); setSlotId(''); setError('') }}
+                                                    className={`panel-in flex w-[4.5rem] shrink-0 flex-col items-center rounded-2xl border py-3 transition active:scale-95 ${on ? 'border-teal-brand bg-teal-brand text-black' : 'border-white/10 bg-white/5'}`}>
+                                                    <span className="text-xs font-semibold opacity-70">{d === now ? 'Today' : d === addDays(now, 1) ? 'Tmrw' : o.toLocaleDateString('en-IN', { weekday: 'short' })}</span>
                                                     <span className="text-xl font-extrabold">{o.getDate()}</span>
                                                     <span className="text-xs font-semibold opacity-70">{o.toLocaleDateString('en-IN', { month: 'short' })}</span>
                                                 </button>
@@ -576,11 +603,11 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
                                             <p className="text-ink/65">Could not load slots.</p>
                                             <GhostButton className="mt-3" onClick={() => setTick((t) => t + 1)}>Try again</GhostButton>
                                         </div>
-                                    ) : sl.list.every((s) => s.taken) ? (
-                                        <p className="rounded-2xl bg-white/5 p-5 text-center text-ink/65">This day is fully booked. Try another day.</p>
+                                    ) : openSlots.every((s) => s.taken) ? (
+                                        <p className="rounded-2xl bg-white/5 p-5 text-center text-ink/65">{date === now ? 'No slots left today.' : 'This day is fully booked.'} Try another day.</p>
                                     ) : (
-                                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                                            {sl.list.map((s) => (
+                                        <div key={date} className="panel-in grid grid-cols-2 gap-3 sm:grid-cols-3">
+                                            {openSlots.map((s) => (
                                                 <button key={s.id} type="button" disabled={s.taken} onClick={() => setSlotId(s.id)}
                                                     className={`min-h-12 rounded-xl border px-2 text-sm font-semibold transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-30 disabled:line-through ${slotId === s.id ? 'border-teal-brand bg-teal-brand text-black' : 'border-white/10 bg-white/5 hover:border-white/25'
                                                         }`}>

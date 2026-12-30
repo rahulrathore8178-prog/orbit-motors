@@ -65,6 +65,16 @@ export default function AdminHome({ stats, onChange }) {
                 </div>
             )}
 
+            {stats?.unassignedToday > 0 && (
+                <button
+                    onClick={() => { setDate(stats.todayDate); setTab('pending') }}
+                    className="panel-in flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl border border-red-400/30 bg-red-500/10 px-5 py-4 text-left text-sm text-red-200 transition hover:bg-red-500/15"
+                >
+                    <span><span className="font-extrabold">{stats.unassignedToday}</span> booking{stats.unassignedToday === 1 ? '' : 's'} for today still {stats.unassignedToday === 1 ? 'needs' : 'need'} a rider.</span>
+                    <span className="font-bold">Assign now →</span>
+                </button>
+            )}
+
             {stats?.unassignedTomorrow > 0 && tab !== 'pending' && (
                 <button
                     onClick={() => { setDate(stats.tomorrow); setTab('pending') }}

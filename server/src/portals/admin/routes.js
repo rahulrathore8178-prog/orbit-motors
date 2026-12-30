@@ -26,6 +26,7 @@ import serviceRoutes from './routes/serviceRoutes.js'
 import { toRider } from '../../shared/services/serviceAlerts.js'
 import { notificationRoutes } from '../../shared/controllers/notificationController.js'
 import carRoutes from './routes/carRoutes.js'
+import { getBookingSettings, saveBookingSettings } from '../../shared/services/bookingSettings.js'
 
 const router = Router()
 
@@ -38,6 +39,15 @@ const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 
 const serviceView = ({ _id, __v, createdAt, updatedAt, ...rest }) => rest
+
+const bookingSettingsBody = z.object({
+  sameDayEnabled: z.boolean().optional(),
+  leadMinutes: z.number().int().min(0).max(720).optional(),
+}).strict()
+
+router.get('/settings/booking', asyncHandler(async (_req, res) => res.json(await getBookingSettings())))
+
+router.patch('/settings/booking', asyncHandler(async (req, res) => res.json(await saveBookingSettings(bookingSettingsBody.parse(req.body)))))
 
 const listQuery = z.object({
   status: z.enum(BOOKING_STATUSES).optional(),
@@ -55,7 +65,7 @@ router.get(
   asyncHandler(async (_req, res) => {
     const today = nowInZone().date
     const tomorrow = addDays(today, 1)
-    const [byStatus, revenue, todayCount, upcoming, unassigned, shiftRequests, withdrawals, byStage] = await Promise.all([
+    const [byStatus, revenue, todayCount, upcoming, unassigned, shiftRequests, withdrawals, byStage, unassignedToday] = await Promise.all([
       Booking.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
       Booking.aggregate([{ $match: { status: 'completed' } }, { $group: { _id: null, total: { $sum: '$total' } } }]),
       Booking.countDocuments({ date: today, status: { $in: ACTIVE_STATUSES } }),
@@ -64,10 +74,11 @@ router.get(
       ShiftRequest.countDocuments({ status: 'pending' }),
       Withdrawal.countDocuments({ status: 'pending' }),
       Booking.aggregate([{ $group: { _id: '$stage', count: { $sum: 1 } } }]),
+      Booking.countDocuments({ date: today, stage: 'booked', status: { $ne: 'cancelled' } }),
     ])
     const counts = Object.fromEntries(BOOKING_STATUSES.map((s) => [s, 0]))
     byStatus.forEach((r) => (counts[r._id] = r.count))
-    res.json({ counts, revenue: revenue[0]?.total ?? 0, today: todayCount, upcoming, stages: Object.fromEntries(byStage.map((r) => [r._id, r.count])), unassignedTomorrow: unassigned, tomorrow, shiftRequests, withdrawals })
+    res.json({ counts, revenue: revenue[0]?.total ?? 0, today: todayCount, upcoming, stages: Object.fromEntries(byStage.map((r) => [r._id, r.count])), unassignedTomorrow: unassigned, tomorrow, shiftRequests, withdrawals,unassignedToday, todayDate: today, })
   }),
 )
 
