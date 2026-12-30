@@ -27,6 +27,7 @@ import { toRider } from '../../shared/services/serviceAlerts.js'
 import { notificationRoutes } from '../../shared/controllers/notificationController.js'
 import carRoutes from './routes/carRoutes.js'
 import { getBookingSettings, saveBookingSettings } from '../../shared/services/bookingSettings.js'
+import slotRoutes from './routes/slotRoutes.js'
 
 const router = Router()
 
@@ -262,5 +263,6 @@ router.post(
 
 router.use('/services', serviceRoutes)
 router.use('/catalog', carRoutes)
+router.use('/slots', slotRoutes)
 
 export default router

@@ -9,7 +9,6 @@ import { hasCapacity, loadDay } from '../../../shared/services/availability.js'
 import {
   BOOKING_WINDOW_DAYS,
   CITIES,
-  SLOTS,
   paymentsEnabled,
 } from '../../../config/index.js'
 
@@ -26,6 +25,8 @@ import {
 import { expireUnpaidBookings } from '../../../shared/services/payments.js'
 
 import { getBookingSettings, isSlotClosed } from '../../../shared/services/bookingSettings.js'
+
+import { getSlotTable, slotBlock } from '../../../shared/services/slots.js'
 
 const router = Router()
 
@@ -86,45 +87,41 @@ router.get('/config', asyncHandler(async (_req, res) => {
 const slotsQuery = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   city: z.enum(CITIES),
+  serviceId: z.string().max(100).optional(),
 })
 
 // Available slots
 router.get(
   '/slots',
   asyncHandler(async (req, res) => {
-    const { date, city } = slotsQuery.parse(req.query)
+    const { date, city, serviceId } = slotsQuery.parse(req.query)
 
-    if (!isBookableDate(date)) {
-      return res.json(
-        SLOTS.map((s) => ({
-          id: s.id,
-          label: s.label,
-          taken: true,
-          closed: true,
-        })),
-      )
-    }
+    if (!isBookableDate(date)) return res.json([])
 
     await expireUnpaidBookings()
 
-    // A slot is open while some rider on shift can still fit at least the shortest service.
-    // The exact duration is checked again when the booking is made.
-    const [day, shortest, settings] = await Promise.all([
+    // Use the chosen service's length when the app sends it, else the shortest one.
+    const bookable = { active: true, pausedReason: null }
+    const [table, day, service, settings] = await Promise.all([
+      getSlotTable(city, date),
       loadDay(city, date),
-      Service.findOne({ active: true, pausedReason: null }, 'duration').sort({ duration: 1 }).lean(),
+      Service.findOne(serviceId ? { ...bookable, key: serviceId } : bookable, 'duration').sort({ duration: 1 }).lean(),
       getBookingSettings(),
     ])
+    const duration = service?.duration ?? 30
 
     res.json(
-      SLOTS.map((s) => {
-        const closed = isSlotClosed(date, s.minutes, settings) // passed, too soon, or same-day is off
-        return {
-          id: s.id,
-          label: s.label,
-          closed,
-          taken: closed || !hasCapacity(day, s.minutes, shortest?.duration ?? 30),
-        }
-      }),
+      table
+        .filter((s) => !s.paused)
+        .map((s) => {
+          const closed = isSlotClosed(date, s.start, settings) // passed, too soon, or same-day is off
+          return {
+            id: s.key,
+            label: s.label,
+            closed,
+            taken: closed || Boolean(slotBlock(table, s, duration)) || !hasCapacity(day, s.start, duration),
+          }
+        }),
     )
   }),
 )

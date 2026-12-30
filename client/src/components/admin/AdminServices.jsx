@@ -6,6 +6,7 @@ import ServiceForm from './ServiceForm'
 import { ErrorNote, SubTabs } from './AdminUI'
 import { useServiceController } from './useServiceController'
 import SameDaySettings from './SameDaySettings'
+import AdminSlots from './AdminSlots'
 
 const NEW = '__new__'
 
@@ -24,9 +25,10 @@ export default function AdminServices() {
   return (
     <div className="space-y-5">
       <SameDaySettings />
-      <SubTabs label="Services section" value={tab} onChange={setTab} tabs={[['manage', 'Manage'], ['status', 'Status']]} />
+      <SubTabs label="Services section" value={tab} onChange={setTab} tabs={[['manage', 'Manage'], ['status', 'Status'], ['slots', 'Slot timings']]} />
       <ErrorNote>{error}</ErrorNote>
-      {!services && !error && <p className="px-5 py-10 text-center text-ink/60">Loading…</p>}
+      {tab === 'slots' && <AdminSlots />}
+      {!services && !error && tab !== 'slots' && <p className="px-5 py-10 text-center text-ink/60">Loading…</p>}
 
       {services && tab === 'status' && <AdminServiceStatus services={services} onSaved={replace} />}
 

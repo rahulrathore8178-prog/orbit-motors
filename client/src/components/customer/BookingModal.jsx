@@ -375,7 +375,7 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
         const load = (quiet) => {
             if (!quiet) setSl((s) => ({ ...s, loading: true, error: false }))
             api
-                .slots(date, city)
+                .slots(date, city, serviceId)
                 .then((list) => {
                     if (off) return
                     // Nothing left today: move on to tomorrow unless the customer chose today.
@@ -394,7 +394,7 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
             clearInterval(id)
             window.removeEventListener('focus', refresh)
         }
-    }, [step, date, city, tick, booking, sameDay, picked])
+    }, [step, date, city, serviceId, tick, booking, sameDay, picked])
 
     // The chosen slot closed while reviewing: go back and pick again.
     useEffect(() => {
@@ -607,10 +607,9 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
                                         <p className="rounded-2xl bg-white/5 p-5 text-center text-ink/65">{date === now ? 'No slots left today.' : 'This day is fully booked.'} Try another day.</p>
                                     ) : (
                                         <div key={date} className="panel-in grid grid-cols-2 gap-3 sm:grid-cols-3">
-                                            {openSlots.map((s) => (
-                                                <button key={s.id} type="button" disabled={s.taken} onClick={() => setSlotId(s.id)}
-                                                    className={`min-h-12 rounded-xl border px-2 text-sm font-semibold transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-30 disabled:line-through ${slotId === s.id ? 'border-teal-brand bg-teal-brand text-black' : 'border-white/10 bg-white/5 hover:border-white/25'
-                                                        }`}>
+                                            {openSlots.map((s, i) => (
+                                                <button key={s.id} type="button" disabled={s.taken} onClick={() => setSlotId(s.id)} style={{ animationDelay: `${i * 30}ms` }}
+                                                    className={`slot-in min-h-12 rounded-xl border px-2 text-sm font-semibold transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-30 disabled:line-through ${slotId === s.id ? 'border-teal-brand bg-teal-brand text-black' : 'border-white/10 bg-white/5 hover:border-white/25'}`}>
                                                     {s.label}
                                                 </button>
                                             ))}
