@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { Service, PAUSE_REASONS } from '../../../shared/models/Service.js'
 import { Booking } from '../../../shared/models/Booking.js'
 import { CITIES, SLOTS, paymentsEnabled } from '../../../config/index.js'
-import { isBookableDate, isSlotInPast } from '../../../shared/utils/time.js'
+import { isBookableDate } from '../../../shared/utils/time.js'
 import { asyncHandler, HttpError } from '../../../shared/utils/http.js'
 import { publicView } from '../utils/views.js'
 import { viewOne, viewsFor } from '../../../shared/views/bookingView.js'
@@ -20,6 +20,7 @@ import { amountDue, applyWallet, completeWithWallet } from '../../../shared/serv
 import { withLock } from '../../../shared/utils/lock.js'
 import { toAdmin } from '../../../shared/services/serviceAlerts.js'
 import { priceOf } from '../../../shared/services/pricing.js'
+import { getBookingSettings, isSlotClosed } from '../../../shared/services/bookingSettings.js'
 
 const router = Router()
 router.use(loadUser)
@@ -161,11 +162,16 @@ router.post(
     const input = bookingInput.parse(req.body)
     if (!isBookableDate(input.date)) throw new HttpError(400, 'Choose a date within the booking window')
     // Same-day bookings are not allowed: earliest is tomorrow (IST)
-    const todayIST = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
-    if (input.date <= todayIST) throw new HttpError(400, 'Bookings open from tomorrow onwards')
+    // const todayIST = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+    // if (input.date <= todayIST) throw new HttpError(400, 'Bookings open from tomorrow onwards')
+
     const slot = SLOTS.find((s) => s.id === input.slotId)
     if (!slot) throw new HttpError(400, 'Unknown time slot')
-    if (isSlotInPast(input.date, slot.minutes)) throw new HttpError(409, 'That slot has already passed')
+
+    const settings = await getBookingSettings()
+    if (isSlotClosed(input.date, slot.minutes, settings)) {
+      throw new HttpError(409, 'That slot is no longer open for booking. Please pick another.')
+    }
 
     const vehicle = await resolveCatalogVehicle(input.brandId, input.modelId)
     if (!vehicle) throw new HttpError(400, 'Unknown car')
@@ -183,6 +189,7 @@ router.post(
       if (!hasCapacity(day, slot.minutes, service.duration)) {
         throw new HttpError(409, 'No rider is free for this service in that slot. Please pick another.')
       }
+      if (isSlotClosed(input.date, slot.minutes, settings)) throw new HttpError(409, 'That slot just closed. Please pick another.')
       return Booking.create({
         code: newCode(),
         user: req.user?._id,

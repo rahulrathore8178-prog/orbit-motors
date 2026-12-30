@@ -113,6 +113,10 @@ export const api = {
     // dashboard
     stats: () => request('/admin/stats'),
 
+    bookingSettings: () => request('/admin/settings/booking'),
+
+    updateBookingSettings: (body) => request('/admin/settings/booking', json('PATCH', body)),
+
     // bookings
     bookings: (params) => request(`/admin/bookings?${params}`),
 

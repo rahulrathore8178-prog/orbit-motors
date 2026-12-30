@@ -12,6 +12,7 @@ npm run create-admin      # needs ADMIN_EMAIL / ADMIN_PASSWORD in .env
 npm run dev               # http://localhost:4000
 ```
 The client dev server (`client/`) proxies `/api` and `/uploads` to this server.
+The server always stores application data in the MongoDB database named `orbit-motors`, even when `MONGODB_URI` omits a database name.
 
 ## Google customer sign-in
 The OAuth callback is generated from the public host and protocol used to start sign-in. Add every frontend origin (including deployed domains) to `CLIENT_ORIGIN`; each one must also have `/api/auth/google/callback` registered as an authorized redirect URI in Google Cloud. To use one fixed callback instead, set `GOOGLE_CALLBACK_URL` on the server.

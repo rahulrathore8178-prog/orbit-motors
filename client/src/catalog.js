@@ -56,5 +56,12 @@ export function useSlots(city, date) {
   }, [city, date, tick])
 
   const refresh = useCallback(() => setTick((t) => t + 1), [])
+
+  // Keep open/closed slots in step with the clock.
+  useEffect(() => {
+    const id = setInterval(refresh, 60_000)
+    return () => clearInterval(id)
+  }, [refresh])
+
   return { ...state, refresh }
 }
