@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { z } from 'zod'
 import { Service, PAUSE_REASONS } from '../../../shared/models/Service.js'
 import { Booking } from '../../../shared/models/Booking.js'
-import { CITIES, SLOTS, paymentsEnabled } from '../../../config/index.js'
+import { CITIES, paymentsEnabled } from '../../../config/index.js'
 import { isBookableDate } from '../../../shared/utils/time.js'
 import { asyncHandler, HttpError } from '../../../shared/utils/http.js'
 import { publicView } from '../utils/views.js'
@@ -21,6 +21,7 @@ import { withLock } from '../../../shared/utils/lock.js'
 import { toAdmin } from '../../../shared/services/serviceAlerts.js'
 import { priceOf } from '../../../shared/services/pricing.js'
 import { getBookingSettings, isSlotClosed } from '../../../shared/services/bookingSettings.js'
+import { getSlotTable, slotBlock } from '../../../shared/services/slots.js'
 
 const router = Router()
 router.use(loadUser)
@@ -161,15 +162,11 @@ router.post(
   asyncHandler(async (req, res) => {
     const input = bookingInput.parse(req.body)
     if (!isBookableDate(input.date)) throw new HttpError(400, 'Choose a date within the booking window')
-    // Same-day bookings are not allowed: earliest is tomorrow (IST)
-    // const todayIST = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
-    // if (input.date <= todayIST) throw new HttpError(400, 'Bookings open from tomorrow onwards')
-
-    const slot = SLOTS.find((s) => s.id === input.slotId)
-    if (!slot) throw new HttpError(400, 'Unknown time slot')
+    const slot = (await getSlotTable(input.city, input.date)).find((s) => s.key === input.slotId)
+    if (!slot || slot.paused) throw new HttpError(409, 'That slot is not available. Please pick another.')
 
     const settings = await getBookingSettings()
-    if (isSlotClosed(input.date, slot.minutes, settings)) {
+    if (isSlotClosed(input.date, slot.start, settings)) {
       throw new HttpError(409, 'That slot is no longer open for booking. Please pick another.')
     }
 
@@ -185,11 +182,17 @@ router.post(
     await expireUnpaidBookings()
     // Checked and created under one lock so two customers can't both get the last free rider.
     const booking = await withLock(`${input.city}:${input.date}`, async () => {
+      // Read again inside the lock so the last place can't be sold twice.
+      const table = await getSlotTable(input.city, input.date)
+      const current = table.find((t) => t.key === slot.key)
+      if (!current || slotBlock(table, current, service.duration)) {
+        throw new HttpError(409, 'That slot is full. Please pick another.')
+      }
       const day = await loadDay(input.city, input.date)
-      if (!hasCapacity(day, slot.minutes, service.duration)) {
+      if (!hasCapacity(day, slot.start, service.duration)) {
         throw new HttpError(409, 'No rider is free for this service in that slot. Please pick another.')
       }
-      if (isSlotClosed(input.date, slot.minutes, settings)) throw new HttpError(409, 'That slot just closed. Please pick another.')
+      if (isSlotClosed(input.date, slot.start, settings)) throw new HttpError(409, 'That slot just closed. Please pick another.')
       return Booking.create({
         code: newCode(),
         user: req.user?._id,
@@ -202,7 +205,7 @@ router.post(
         duration: service.duration,
         city: input.city,
         date: input.date,
-        slotId: slot.id,
+        slotId: slot.key,
         slotLabel: slot.label,
         address: input.address,
         customerName: input.customerName,

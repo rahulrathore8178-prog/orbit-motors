@@ -51,7 +51,8 @@ export const api = {
 
   config: () => request('/config'),
 
-  slots: (date, city) => request(`/slots?date=${date}&city=${encodeURIComponent(city)}`),
+  slots: (date, city, serviceId) =>
+    request(`/slots?date=${date}&city=${encodeURIComponent(city)}${serviceId ? `&serviceId=${encodeURIComponent(serviceId)}` : ''}`),
 
   brands: () => request('/vehicles/brands'),
 
@@ -116,6 +117,19 @@ export const api = {
     bookingSettings: () => request('/admin/settings/booking'),
 
     updateBookingSettings: (body) => request('/admin/settings/booking', json('PATCH', body)),
+
+    // slot timings
+    slots: (city, date = '') => request(`/admin/slots?city=${encodeURIComponent(city)}&date=${date}`),
+
+    saveSlotRule: (body) => request('/admin/slots/rule', json('PUT', body)),
+
+    resetSlotRules: (city, date = '') => request(`/admin/slots/rules?city=${encodeURIComponent(city)}&date=${date}`, { method: 'DELETE' }),
+
+    copySlotRules: (body) => request('/admin/slots/copy', json('POST', body)),
+
+    addSlot: (body) => request('/admin/slots', json('POST', body)),
+
+    removeSlot: (key) => request(`/admin/slots/${encodeURIComponent(key)}`, { method: 'DELETE' }),
 
     // bookings
     bookings: (params) => request(`/admin/bookings?${params}`),

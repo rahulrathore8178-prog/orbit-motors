@@ -8,6 +8,7 @@ import { runLeaveSweep } from './portals/rider/services/leaveService.js'
 import { runServiceSweep } from './shared/services/serviceAlerts.js'
 import { seedCarsIfEmpty } from './shared/services/seedCars.js'
 import { migratePricing } from './shared/services/pricing.js'
+import { seedSlotsIfEmpty } from './shared/services/slots.js'
 
 try {
   await connectDb()
@@ -18,6 +19,7 @@ try {
 }
 
 await seedCarsIfEmpty()
+await seedSlotsIfEmpty()
 await migratePricing()
 await backfillStages() // bookings made before service stages existed
 await migrateRiderData() // shifts and payouts for older riders and jobs

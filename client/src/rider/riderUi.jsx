@@ -79,7 +79,7 @@ export const dayName = (iso) =>
   new Intl.DateTimeFormat('en-IN', { timeZone: IST, weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(iso))
 
 const hour = (h) => `${h % 12 || 12} ${h < 12 || h === 24 ? 'AM' : 'PM'}`
-export const SHIFT_STARTS = [9, 10, 11, 12, 13] // mirrors server/src/config/rider.js
+export const SHIFT_STARTS = [8, 9, 10, 11, 12, 13] // mirrors server/src/config/rider.js
 export const shiftLabel = (start) => `${hour(start)} – ${hour(start + 8)}`
 
 export function Avatar({ src, name, className = 'h-10 w-10' }) {

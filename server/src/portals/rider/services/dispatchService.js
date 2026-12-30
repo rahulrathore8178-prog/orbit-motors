@@ -1,25 +1,26 @@
 import mongoose from 'mongoose';
 import { JOB_STATUS } from '../../../config/rider.js';
-import { blockReason, loadDay, slotMinutes } from '../../../shared/services/availability.js';
+import { blockReason, loadDay } from '../../../shared/services/availability.js';
 import { istTime, payoutFor, shiftFor, shiftLabel } from '../../../shared/utils/shifts.js';
 import { Job } from '../../../shared/models/Job.js';
 import { Serviceman } from '../../../shared/models/Serviceman.js';
 import { HttpError } from '../../../shared/utils/http.js';
 import { generateJobCode } from '../utils/idGenerator.js';
+import { slotStartMap } from '../../../shared/services/slots.js';
 
 // Used by the admin and customer portals to hand bookings to riders and to withdraw them.
 
 const STARTED = { $nin: [JOB_STATUS.ASSIGNED, JOB_STATUS.CANCELLED] };
 
-const workOf = (booking) => {
-  const start = slotMinutes(booking.slotId);
+const workOf = (booking, slotStarts) => {
+  const start = slotStarts.get(booking.slotId) ?? 0;
   return { start, end: start + booking.duration };
 };
 
 /** Riders in the booking's city, each marked free or with the reason they can't take it. Free riders first. */
 export async function ridersForBooking(booking) {
   const day = await loadDay(booking.city, booking.date, { ignoreCode: booking.code });
-  const work = workOf(booking);
+  const work = workOf(booking, day.slotStarts);
   return day.riders
     .map((r) => ({
       id: String(r._id),
@@ -56,6 +57,7 @@ export async function assignJob(booking, servicemanId) {
     return { job: moved, serviceman };
   }
 
+  const { start } = workOf(booking, await slotStartMap());
   try {
     const job = await Job.create({
       jobCode: await generateJobCode(),
@@ -70,7 +72,7 @@ export async function assignJob(booking, servicemanId) {
         includes: [...(booking.serviceSnapshot?.includes ?? [])],
         riderInstructions: [...(booking.serviceSnapshot?.riderInstructions ?? [])],
       },
-      scheduledAt: istTime(booking.date, slotMinutes(booking.slotId)),
+      scheduledAt: istTime(booking.date, start),
       serviceLocation: { address: `${booking.address}, ${booking.city}` },
     });
     return { job, serviceman };

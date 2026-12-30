@@ -1,5 +1,5 @@
 // Who can take which slot. Used by customer slot booking and by admin rider assignment.
-import { SLOTS } from '../../config/index.js'
+import { slotStartMap } from './slots.js'
 import { JOB_STATUS, LEAVE_STATUS, SHIFT_HOURS } from '../../config/rider.js'
 import { Booking, ACTIVE_STATUSES } from '../models/Booking.js'
 import { Job } from '../models/Job.js'
@@ -17,7 +17,8 @@ export async function loadDay(city, date, { ignoreCode } = {}) {
     // Riders registered before cities were collected can serve anywhere.
     const riders = await Serviceman.find({ isSuspended: { $ne: true }, city: { $in: [city, null, ''] } }).sort({ name: 1 })
     const ids = riders.map((r) => r._id)
-    const [leaves, jobs, bookings] = await Promise.all([
+    const [slotStarts, leaves, jobs, bookings] = await Promise.all([
+        slotStartMap(),
         Leave.find({
             serviceman: { $in: ids },
             status: { $in: [LEAVE_STATUS.SCHEDULED, LEAVE_STATUS.ONGOING] },
@@ -37,9 +38,12 @@ export async function loadDay(city, date, { ignoreCode } = {}) {
     const taken = new Set(jobs.map((j) => j.bookingCode))
     const unassigned = bookings
         .filter((b) => !taken.has(b.code) && b.code !== ignoreCode)
-        .map((b) => ({ start: slotMinutes(b.slotId), end: slotMinutes(b.slotId) + b.duration }))
+        .map((b) => {
+            const start = slotStarts.get(b.slotId) ?? 0
+            return { start, end: start + b.duration }
+        })
 
-    return { date, riders, leaves, busy, unassigned }
+    return { date, riders, leaves, busy, unassigned, slotStarts }
 }
 
 /** null when the rider can take the work, otherwise a short reason. */

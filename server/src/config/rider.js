@@ -17,7 +17,7 @@ export const SERVICEMAN_STATUS = Object.freeze({
 
 // Working day is 9 AM - 9 PM; every rider picks an 8 hour shift inside it (24h clock start hours).
 export const SHIFT_HOURS = 8;
-export const SHIFT_STARTS = Object.freeze([9, 10, 11, 12, 13]);
+export const SHIFT_STARTS = Object.freeze([8, 9, 10, 11, 12, 13]);
 export const DEFAULT_SHIFT_START = 9;
 export const SHIFT_REQUEST_STATUS = Object.freeze({ PENDING: 'pending', APPROVED: 'approved', REJECTED: 'rejected' });
 
