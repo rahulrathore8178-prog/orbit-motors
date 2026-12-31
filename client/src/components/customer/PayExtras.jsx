@@ -5,7 +5,7 @@ import { inr } from '../ui'
 
 export function WalletToggle({ available, applied, checked, onChange, disabled }) {
     return (
-        <label data-rise className="flex cursor-pointer items-center gap-4 rounded-2xl border border-white/10 bg-white/5 p-4">
+        <label data-rise className="panel-in flex cursor-pointer items-center gap-4 rounded-2xl border border-white/10 bg-white/5 p-4 transition-colors hover:border-teal-brand/40">
             <Wallet className="h-6 w-6 shrink-0 text-teal-brand" />
             <span className="min-w-0 flex-1">
                 <span className="block font-bold">Use Orbit wallet</span>

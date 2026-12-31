@@ -7,7 +7,7 @@ const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 // Frontend sends multipart/form-data with the file in field "photo".
 export const uploadPhoto = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 8 * 1024 * 1024, files: 1 },
+  limits: { fileSize: 2 * 1024 * 1024, files: 1 },
   fileFilter: (req, file, cb) =>
     ALLOWED_TYPES.includes(file.mimetype)
       ? cb(null, true)

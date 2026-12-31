@@ -22,7 +22,7 @@ export const errorHandler = (err, req, res, next) => { // eslint-disable-line no
         message = `${Object.keys(err.keyPattern || {})[0] || 'value'} already exists`;
     } else if (err instanceof multer.MulterError) {
         status = 400;
-        message = err.code === 'LIMIT_FILE_SIZE' ? 'Photo is too large (max 8 MB)' : err.message;
+        message = err.code === 'LIMIT_FILE_SIZE' ? 'Photo is too large (max 2 MB)' : err.message;
     } else if (err.name === 'CastError') {
         status = 400;
         message = 'Invalid id';

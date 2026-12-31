@@ -8,6 +8,7 @@
     "start": "node --env-file-if-exists=.env src/server.js",
     "seed": "node --env-file-if-exists=.env src/scripts/seed.js",
     "seed:job": "node --env-file-if-exists=.env src/scripts/seed-job.js",
+    "check:razorpay": "node --env-file-if-exists=.env src/scripts/check-razorpay.js",
     "create-admin": "node --env-file-if-exists=.env src/scripts/create-admin.js",
     "db": "node src/scripts/dev-db.js"
   },

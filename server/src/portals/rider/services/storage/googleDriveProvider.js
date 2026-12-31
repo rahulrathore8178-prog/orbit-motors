@@ -1,5 +1,6 @@
 import { Readable } from 'node:stream';
 import { google } from 'googleapis';
+import { ApiError } from '../../utils/ApiError.js';
 
 const ROOT_FOLDER = 'orbit-motors';
 const FOLDER_TYPE = 'application/vnd.google-apps.folder';
@@ -41,6 +42,20 @@ const folderId = async (path) => {
   return parent;
 };
 
+// Turns Google's errors into a message that says what to fix. Full detail goes to the server log.
+const driveError = (err) => {
+  const data = err.response?.data;
+  const text = `${JSON.stringify(data ?? '')} ${err.message}`;
+  console.error('[drive] upload failed:', err.status ?? err.code ?? '', text);
+
+  let hint = 'Please try again.';
+  if (/invalid_grant/i.test(text)) hint = 'The Drive login has expired (invalid_grant). Tell your manager.';
+  else if (/invalid_client|unauthorized_client/i.test(text)) hint = 'Drive client id or secret does not match the token.';
+  else if (/has not been used|is disabled|accessNotConfigured/i.test(text)) hint = 'Google Drive API is not enabled.';
+  else if (/quota/i.test(text)) hint = 'Drive storage or quota is full.';
+  return new ApiError(502, `Photo storage failed. ${hint}`);
+};
+
 export const googleDriveProvider = {
   async upload({ buffer, mimeType, folder, filename }) {
     const send = async () =>
@@ -54,16 +69,20 @@ export const googleDriveProvider = {
         fields: 'id',
       });
 
-    let res;
     try {
-      res = await send();
+      let res;
+      try {
+        res = await send();
+      } catch (err) {
+        if (Number(err.status ?? err.code) !== 404) throw err;
+        folders.clear(); // a folder was deleted in Drive: recreate and retry once
+        res = await send();
+      }
+      const { id } = res.data;
+      return { fileId: id, url: `/api/media/${id}` };
     } catch (err) {
-      if (err.code !== 404) throw err;
-      folders.clear(); // a folder was deleted in Drive: recreate and retry once
-      res = await send();
+      throw driveError(err);
     }
-    const { id } = res.data;
-    return { fileId: id, url: `/api/media/${id}` };
   },
 
   async remove(fileId) {
