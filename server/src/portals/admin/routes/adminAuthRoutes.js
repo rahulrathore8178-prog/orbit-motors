@@ -55,7 +55,6 @@ router.post(
 
         // TODO(superadmin): replace the shared code with invites created by a superadmin.
         const expected = process.env.ADMIN_REGISTRATION_CODE
-        console.log('Admin registration code:', expected)
         if (!expected) throw new HttpError(403, 'Admin registration is disabled')
         if (!codeMatches(input.registrationCode, expected)) throw new HttpError(403, 'Invalid registration code')
 
