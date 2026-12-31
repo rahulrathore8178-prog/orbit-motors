@@ -13,13 +13,25 @@ async function call(method, path, body) {
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
     console.error('Razorpay error', res.status, data?.error?.description)
+    if (res.status === 401) console.error('Razorpay rejected the API keys. In the server folder, run: npm run check:razorpay')
     throw new HttpError(502, 'The payment provider could not process this request. Please try again.')
   }
   return data
 }
 
-export const createOrder = ({ amountInr, receipt, notes }) =>
-  call('POST', '/orders', { amount: amountInr * 100, currency: 'INR', receipt, notes, payment_capture: 1 })
+export const createOrder = ({ amountInr, receipt, notes }) => {
+  const amount = amountInr * 100
+  if (!Number.isSafeInteger(amount) || amount < 100) {
+    throw new HttpError(400, 'Payment amount must be at least INR 1.')
+  }
+  return call('POST', '/orders', {
+    amount,
+    currency: 'INR',
+    receipt,
+    notes,
+    payment: { capture: 'automatic', capture_options: { automatic_expiry_period: 12 } },
+  })
+}
 
 export const refundPayment = (paymentId) => call('POST', `/payments/${encodeURIComponent(paymentId)}/refund`, { speed: 'normal' })
 

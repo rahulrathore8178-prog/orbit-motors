@@ -48,9 +48,9 @@ export const config = {
 
   // Customer + admin: cookie session
   jwtSecret: secret('JWT_SECRET'),
-  razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
-  razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',
-  razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
+  razorpayKeyId: process.env.RAZORPAY_KEY_ID?.trim() || '',
+  razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET?.trim() || '',
+  razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET?.trim() || '',
   razorpayApiUrl: process.env.RAZORPAY_API_URL || 'https://api.razorpay.com/v1',
 
   // Sign in with Google (customers). callbackUrl is optional; see routes/googleAuth.js for how it is resolved.

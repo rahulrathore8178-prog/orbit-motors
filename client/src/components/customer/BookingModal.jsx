@@ -368,7 +368,8 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
         }
     }, [car?.brandId, car?.modelId, vTick]) // eslint-disable-line react-hooks/exhaustive-deps
 
-    // Load slots for the chosen day + city, then re-check quietly so passed slots close on their own.
+    
+    // Load only the bookable slots for the chosen day + city, then re-check quietly.
     useEffect(() => {
         if (step < 3 || !city || booking) return
         let off = false
@@ -376,12 +377,13 @@ export default function BookingModal({ initial = {}, lastServiceKey, onClose, on
             if (!quiet) setSl((s) => ({ ...s, loading: true, error: false }))
             api
                 .slots(date, city, serviceId)
-                .then((list) => {
+                .then((all) => {
                     if (off) return
+                    const list = all.filter((s) => !s.taken && !s.closed)
                     // Nothing left today: move on to tomorrow unless the customer chose today.
-                    if (!picked && date === now && list.every((s) => s.closed)) return setDate(addDays(now, 1))
+                    if (!picked && date === now && !list.length) return setDate(addDays(now, 1))
                     setSl({ list, loading: false, error: false })
-                    setSlotId((id) => (list.some((s) => s.id === id && !s.taken) ? id : ''))
+                    setSlotId((id) => (list.some((s) => s.id === id) ? id : ''))
                 })
                 .catch(() => !off && !quiet && setSl({ list: [], loading: false, error: true }))
         }

@@ -30,8 +30,8 @@ const isPaid = (booking) => booking?.paymentStatus === 'paid'
  * If the window is closed, or verification can't reach us, the server is asked whether the money
  * actually arrived before anything is reported as unpaid.
  */
-export async function payForBooking(code) {
-  const [order] = await Promise.all([api.createPaymentOrder(code), loadCheckout()])
+export async function payForBooking(code, useWallet = false) {
+  const [order] = await Promise.all([api.createPaymentOrder(code, useWallet), loadCheckout()])
   if (order.paid) return order.booking // an earlier attempt had already succeeded
 
   return new Promise((resolve, reject) => {

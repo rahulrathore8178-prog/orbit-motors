@@ -7,10 +7,9 @@ import { riderApi } from './riderApi'
 import { currentPosition } from './useLocationSharing'
 import { Card, FullSpinner, Notice, Spinner, StatusPill, dayName, formatDateTime, inputCls } from './riderUi'
 import { paidLine } from '../components/paymentMode'
+import { compressImage } from '../utils/compressImage'
 
 const SIDES = ['front', 'back', 'left', 'right']
-const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
-const MAX_BYTES = 8 * 1024 * 1024
 
 function PhotoSlot({ phase, side, photo, editable, uploading, onPick }) {
   const input = useRef(null)
@@ -18,7 +17,7 @@ function PhotoSlot({ phase, side, photo, editable, uploading, onPick }) {
     <div className="glass rounded-2xl p-2">
       <div className="relative aspect-4/3 overflow-hidden rounded-xl bg-black/40">
         {photo ? (
-          <img src={mediaUrl(photo.url)} alt={`${phase} ${side}`} loading="lazy" className="h-full w-full object-cover" />
+          <img key={photo.url} src={mediaUrl(photo.url)} alt={`${phase} ${side}`} loading="lazy" className="panel-in h-full w-full object-cover" />
         ) : (
           <div className="grid h-full place-items-center text-ink/30"><Camera className="h-7 w-7" /></div>
         )}
@@ -37,14 +36,14 @@ function PhotoSlot({ phase, side, photo, editable, uploading, onPick }) {
               type="button"
               disabled={uploading}
               onClick={() => input.current?.click()}
-              className="min-h-10 rounded-full bg-white/10 px-4 py-1.5 text-xs font-semibold transition hover:bg-white/20 disabled:opacity-40"
+              className="min-h-10 rounded-full bg-white/10 px-4 py-1.5 text-xs font-semibold transition hover:bg-white/20 active:scale-95 disabled:opacity-40"
             >
               {photo ? 'Retake' : 'Take photo'}
             </button>
             <input
               ref={input}
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/*"
               capture="environment"
               className="hidden"
               onChange={(e) => {
@@ -64,7 +63,7 @@ function PhotoSection({ title, phase, job, editable, uploadingKey, onPick }) {
   const done = job.photoChecklist[phase]
   const count = SIDES.filter((s) => done[s]).length
   return (
-    <Card>
+    <Card className="panel-in">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="font-bold">{title}</h2>
         <span className="text-xs font-semibold text-ink/50">{count}/4 photos</span>
@@ -77,7 +76,7 @@ function PhotoSection({ title, phase, job, editable, uploadingKey, onPick }) {
             side={side}
             photo={job.photos.find((p) => p.phase === phase && p.side === side)}
             editable={editable}
-            uploading={uploadingKey === `${phase}:${side}`}
+            uploading={uploadingKey.includes(`${phase}:${side}`)}
             onPick={(file) => onPick(phase, side, file)}
           />
         ))}
@@ -105,9 +104,10 @@ export default function JobDetail() {
   const { jobId } = useParams()
   const [job, setJob] = useState(null)
   const [error, setError] = useState('')
-  const [uploadingKey, setUploadingKey] = useState('')
+  const [uploadingKey, setUploadingKey] = useState([]) // several photos can be in progress
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
+  const queue = useRef(Promise.resolve()) // uploads go one at a time, so saves never collide
 
   const load = useCallback(() => {
     riderApi
@@ -140,27 +140,30 @@ export default function JobDetail() {
     : job.serviceLocation?.address
 
   const pickPhoto = async (phase, side, file) => {
+    const key = `${phase}:${side}`
     setError('')
-    if (!ALLOWED_TYPES.includes(file.type)) return setError('Use a JPEG, PNG or WebP photo.')
-    if (file.size > MAX_BYTES) return setError('Photo is too large (max 8 MB).')
-
-    setUploadingKey(`${phase}:${side}`)
+    setUploadingKey((keys) => [...keys, key])
     try {
+      const [photo, position] = await Promise.all([
+        compressImage(file),
+        Promise.race([currentPosition(), new Promise((resolve) => setTimeout(resolve, 5000, null))]),
+      ])
       const form = new FormData()
       form.append('phase', phase)
       form.append('side', side)
-      const position = await currentPosition()
       if (position) {
         form.append('latitude', position.latitude)
         form.append('longitude', position.longitude)
       }
-      form.append('photo', file)
-      const d = await riderApi.uploadPhoto(job._id, form)
-      setJob(d.job)
+      form.append('photo', photo, `${phase}-${side}.jpg`)
+
+      const upload = queue.current.then(() => riderApi.uploadPhoto(job._id, form))
+      queue.current = upload.catch(() => {})
+      setJob((await upload).job)
     } catch (err) {
-      setError(err.message)
+      setError(`${phase} ${side} photo: ${err.message}${err.status ? ` (code ${err.status})` : ''}`)
     } finally {
-      setUploadingKey('')
+      setUploadingKey((keys) => keys.filter((k) => k !== key))
     }
   }
 

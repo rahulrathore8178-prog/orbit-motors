@@ -1,4 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import gsap from 'gsap'
+import { reducedMotion, rise, useGsap } from '../../utils/motion'
 import { useDispatch } from 'react-redux'
 import { Banknote, Check, ChevronRight, CreditCard, Hourglass, LoaderCircle } from 'lucide-react'
 import { api, mediaUrl } from '../../api'
@@ -7,7 +9,6 @@ import { dayLabel } from '../../dates'
 import { PaymentCancelled, payForBooking } from '../../payments'
 import { paidLine } from '../../components/paymentMode'
 import { upsertBooking } from '../../redux/slices/bookingsSlice'
-import { rise, useGsap } from '../../utils/motion'
 import Sheet from '../Sheet'
 import ServiceDetails from '../ServiceDetails'
 import { GhostButton, PrimaryButton, inr } from '../ui'
@@ -78,6 +79,26 @@ function BeforeAfter({ photos }) {
             )}
         </div>
     )
+}
+
+function Amount({ value }) {
+    const ref = useRef(null)
+    const shown = useRef(value)
+
+    useLayoutEffect(() => {
+        const el = ref.current
+        const paint = (n) => {
+            shown.current = n
+            el.textContent = inr(n)
+        }
+        if (reducedMotion()) return paint(value)
+        const state = { n: shown.current }
+        paint(state.n)
+        const tween = gsap.to(state, { n: value, duration: 0.45, ease: 'power2.out', onUpdate: () => paint(state.n) })
+        return () => tween.kill()
+    }, [value])
+
+    return <p ref={ref} aria-live="polite" className="text-4xl font-extrabold tabular-nums text-teal-brand" />
 }
 
 function Summary({ b, today }) {
@@ -226,7 +247,7 @@ export default function ServiceSheet({ booking: b, onClose }) {
                         )}
                         <div data-rise className="text-center">
                             <p className="text-sm text-ink/60">Amount to pay</p>
-                            <p className="text-4xl font-extrabold text-teal-brand">{inr(due)}</p>
+                            <Amount value={due} />
                             <p className="mt-1 text-xs text-ink/45">Wash {inr(b.price)} + doorstep fee {inr(b.fee)}{applied > 0 && ` − wallet ${inr(applied)}`}</p>
                         </div>
                         {available > 0 && <WalletToggle available={available} applied={applied} checked={useWallet} disabled={!!busy} onChange={setUseWallet} />}

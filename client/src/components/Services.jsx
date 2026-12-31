@@ -12,7 +12,7 @@ export default function Services({ booking, update }) {
         <div>
           <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Choose your wash</h2>
           <p className="mt-2 text-sm text-ink/60">
-            {car ? <>Prices shown for <span className="font-semibold text-teal-brand">{car.label}</span> ({car.categoryLabel})</> : 'Search your car above to see its exact price'}
+            {car ? <>Prices shown for <span className="font-semibold text-teal-brand">{car.label}</span> ({car.categoryLabel})</> : 'Final price depends on your car type'}
           </p>
         </div>
         <a href="#booking" className="flex items-center gap-1.5 font-semibold text-teal-brand transition hover:gap-3">
