@@ -1,4 +1,4 @@
-import { NavLink, Navigate, Outlet } from 'react-router-dom'
+import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { Briefcase, CalendarOff, House, User } from 'lucide-react'
 import { useRider } from './RiderAuth'
 import { useLocationSharing } from './useLocationSharing'
@@ -7,6 +7,7 @@ import { LogoMark } from '../components/ui'
 import { LoaderScreen } from '../components/OrbitalLoader'
 import { riderApi } from './riderApi'
 import NotificationBell from '../components/NotificationBell'
+import { useGsap } from '../utils/motion'
 
 const NAV = [
   ['/rider', 'Home', House, true],
@@ -18,14 +19,22 @@ const NAV = [
 export default function RiderLayout() {
   const { serviceman, ready } = useRider()
   const location = useLocationSharing(Boolean(serviceman?.currentJob))
+  const { pathname } = useLocation()
+  // Header drops in and the tab bar rises once the signed-in layout appears.
+  const shell = useGsap((g, el) => {
+    const ease = 'power3.out'
+    g.from(el.querySelector('[data-top]'), { yPercent: -100, duration: 0.45, ease, clearProps: 'all' })
+    g.from(el.querySelector('[data-bottom]'), { yPercent: 100, duration: 0.45, ease, clearProps: 'all' })
+    g.from(el.querySelectorAll('[data-tab]'), { y: 12, autoAlpha: 0, duration: 0.3, stagger: 0.05, delay: 0.15, ease, clearProps: 'all' })
+  }, Boolean(ready && serviceman?.passwordSet))
 
   if (!ready) return <LoaderScreen label="Loading" />
   if (!serviceman) return <Navigate to="/rider/login" replace />
   if (!serviceman.passwordSet) return <Navigate to="/rider/set-password" replace />
 
   return (
-    <div className="min-h-app">
-      <header className="sticky top-0 z-20 border-b border-white/10 bg-black/60 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+    <div ref={shell} className="min-h-app">
+      <header data-top className="sticky top-0 z-20 border-b border-white/10 bg-black/60 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
         <div className="px-safe mx-auto flex max-w-2xl items-center justify-between py-3">
           <span className="flex items-center gap-2.5">
             <LogoMark className="h-7" />
@@ -41,22 +50,29 @@ export default function RiderLayout() {
 
       <main className="px-safe mx-auto max-w-2xl pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-6">
         {location.status === 'error' && <p role="alert" className="mb-4 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{location.error}</p>}
-        <Outlet />
+        {/* re-keyed per page so each one fades up */}
+        <div key={pathname} className="panel-in">
+          <Outlet />
+        </div>
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-white/10 bg-black/80 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl" aria-label="Rider navigation">
+      <nav data-bottom className="fixed inset-x-0 bottom-0 z-20 border-t border-white/10 bg-black/80 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl" aria-label="Rider navigation">
         <ul className="mx-auto grid max-w-2xl grid-cols-4 px-[env(safe-area-inset-left)]">
           {NAV.map(([to, label, Icon, end]) => (
-            <li key={to}>
+            <li key={to} data-tab>
               <NavLink
                 to={to}
                 end={end}
                 className={({ isActive }) =>
-                  `flex min-h-14 flex-col items-center justify-center gap-1 py-2 text-xs font-semibold transition ${isActive ? 'text-teal-brand' : 'text-ink/50 hover:text-ink'}`
+                  `flex min-h-14 flex-col items-center justify-center gap-1 py-2 text-xs font-semibold transition active:scale-90 ${isActive ? 'text-teal-brand' : 'text-ink/50 hover:text-ink'}`
                 }
               >
-                <Icon className="h-5 w-5" />
-                {label}
+                {({ isActive }) => (
+                  <>
+                    <Icon className={`h-5 w-5 transition-transform duration-300 ${isActive ? '-translate-y-0.5 scale-110' : ''}`} />
+                    {label}
+                  </>
+                )}
               </NavLink>
             </li>
           ))}
